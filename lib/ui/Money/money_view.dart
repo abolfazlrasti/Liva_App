@@ -1,0 +1,790 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shamsi_date/shamsi_date.dart';
+
+import '../../core/navigation/page_actions.dart';
+import '../../core/utils/layout.dart';
+import '../../data/storage/app_storage.dart';
+import '../../data/stores/money_store.dart';
+import '../../widgets/blur_header.dart';
+import '../../widgets/collapsible_header.dart';
+import '../Dashbord/dashboard_data.dart';
+import 'money_sheets.dart';
+import 'money_widgets.dart';
+import '../../core/theme/palette.dart';
+import '../../core/settings/app_settings.dart';
+import '../../core/l10n/strings.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/swipe_tile.dart';
+import '../../widgets/undo_snackbar.dart';
+import '../../core/utils/format.dart' show jMonth, jWeekday;
+
+
+Jalali _monthStart(Jalali j) => Jalali(j.year, j.month, 1);
+
+class Moneyview extends StatefulWidget {
+  static String routeName = '/Money';
+
+  const Moneyview({super.key});
+
+  @override
+  State<Moneyview> createState() => _MoneyviewState();
+}
+
+class _MoneyviewState extends State<Moneyview> {
+  static const _reportKinds = [Kind.expense, Kind.income, Kind.saving];
+  static List<String> get _reportLabels => [
+    tr('rep_expenses'),
+    tr('rep_incomes'),
+    tr('rep_savings'),
+  ];
+  static List<String> get _weekLabels => const [
+    '1–7',
+    '8–14',
+    '15–21',
+    '22–28',
+    '29–31',
+  ].map(numText).toList();
+
+  final MoneyStore _store = MoneyStore();
+
+  List<Tx> _all = [];
+  bool _loading = true;
+  bool _hidden = false;
+  int _tab = 0;
+  Kind _kind = Kind.expense;
+  Jalali _month = _monthStart(Jalali.now());
+  double _headerHeight = 150;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTransactions();
+    AppStorage.revision.addListener(_loadTransactions);
+    PageActions.register(Moneyview.routeName, _openSheet);
+  }
+
+  @override
+  void dispose() {
+    AppStorage.revision.removeListener(_loadTransactions);
+    PageActions.unregister(Moneyview.routeName, _openSheet);
+    super.dispose();
+  }
+
+  Future<void> _loadTransactions() async {
+    try {
+      final list = await _store.load();
+      if (!mounted) return;
+      setState(() {
+        _all = list;
+        _loading = false;
+      });
+    } catch (error, stackTrace) {
+      debugPrint('Money load failed: $error\n$stackTrace');
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+  }
+
+  bool _inMonth(Tx x, Jalali month) =>
+      x.jalali.year == month.year && x.jalali.month == month.month;
+
+  double _sum(Iterable<Tx> list, Kind kind) {
+    return list
+        .where((x) => x.kind == kind)
+        .fold(0.0, (sum, x) => sum + x.amount);
+  }
+
+  double get _balance =>
+      _sum(_all, Kind.income) -
+      _sum(_all, Kind.expense) -
+      _sum(_all, Kind.saving);
+
+  Future<void> _save() async {
+    try {
+      await _store.save(_all);
+      dashboardRefresh.value++;
+    } catch (error, stackTrace) {
+      debugPrint('Money save failed: $error\n$stackTrace');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: C.raised,
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.fromLTRB(
+              18,
+              0,
+              18,
+              kNavBarSpace + MediaQuery.of(context).viewPadding.bottom + 12,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            content: Directionality(
+              textDirection: AppSettings.instance.direction,
+              child: Text(tr('save_failed'), style: t(13)),
+            ),
+          ),
+        );
+    }
+  }
+
+  void _upsert(Tx transaction) {
+    setState(() {
+      final index = _all.indexWhere((item) => item.id == transaction.id);
+      if (index >= 0) {
+        _all[index] = transaction;
+      } else {
+        _all.add(transaction);
+      }
+    });
+    _save();
+  }
+
+  void _openSheet({Tx? edit}) {
+    HapticFeedback.selectionClick();
+    showAddTransaction(context, edit: edit, onSave: _upsert);
+  }
+
+  void _remove(Tx transaction) {
+    setState(() {
+      _all.removeWhere((item) => item.id == transaction.id);
+    });
+    _save();
+    HapticFeedback.mediumImpact();
+
+    showUndoSnack(
+      context,
+      message: tr('tx_deleted'),
+      onUndo: () => _upsert(transaction),
+    );
+  }
+
+  void _shiftMonth(int delta) {
+    HapticFeedback.selectionClick();
+
+    var month = _month.month + delta;
+    var year = _month.year;
+
+    if (month > 12) {
+      month = 1;
+      year++;
+    } else if (month < 1) {
+      month = 12;
+      year--;
+    }
+
+    setState(() => _month = Jalali(year, month, 1));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final horizontalPadding = media.size.width < 360 ? 14.0 : 20.0;
+
+    final listPadding = EdgeInsets.fromLTRB(
+      horizontalPadding,
+      _headerHeight + kHeaderGap,
+      horizontalPadding,
+      20 + kNavBarSpace + media.viewPadding.bottom,
+    );
+
+    return Scaffold(
+      backgroundColor: C.bg,
+      body: _loading
+          ? Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                  color: P.text,
+                  strokeWidth: 2,
+                ),
+              ),
+            )
+          : HeaderCollapse(child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Directionality(
+                    textDirection: AppSettings.instance.direction,
+                    child: ListView(
+                      key: PageStorageKey('money_$_tab'),
+                      physics: const BouncingScrollPhysics(),
+                      padding: listPadding,
+                      children: _tab == 0
+                          ? _transactionsTab()
+                          : _reportTab(),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: CollapsibleHeader(child: MeasureSize(
+                    onChange: (size) {
+                      if (!mounted ||
+                          (size.height - _headerHeight).abs() <= 0.5) {
+                        return;
+                      }
+                      setState(() => _headerHeight = size.height);
+                    },
+                    child: BlurHeader(
+                      child: SafeArea(
+                        bottom: false,
+                        child: _header(horizontalPadding),
+                      ),
+                    ),
+                  )),
+                ),
+              ],
+            )),
+    );
+  }
+
+  Widget _header(double horizontalPadding) {
+    final now = Jalali.now();
+    final monthCount = _all.where((x) => _inMonth(x, now)).length;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(horizontalPadding, 12, horizontalPadding, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('money'),
+                      style: TextStyle(
+                        fontFamily: AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: P.text,
+                        letterSpacing: -0.9,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      monthCount == 0
+                          ? tr('no_tx_month')
+                          : trp('n_tx_in', {'n': monthCount, 'm': jMonth(now)}),
+                      style: t(12, color: C.muted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(horizontalPadding, 16, horizontalPadding, 0),
+          child: Directionality(
+            textDirection: AppSettings.instance.direction,
+            child: Segmented(
+              labels: [tr('transactions'), tr('report')],
+              index: _tab,
+              onChanged: (index) {
+                HapticFeedback.selectionClick();
+                setState(() => _tab = index);
+              },
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  List<Widget> _transactionsTab() {
+    final items = [..._all]..sort((a, b) => b.date.compareTo(a.date));
+    final rows = <Widget>[];
+    String? lastDay;
+
+    for (final transaction in items.take(80)) {
+      final date = transaction.jalali;
+      final dayLabel =
+          '${jWeekday(date)}${AppSettings.instance.isFa ? '،' : ','} ${fa(date.day)} ${jMonth(date)}';
+
+      if (dayLabel != lastDay) {
+        rows.add(
+          Padding(
+            padding: EdgeInsets.only(
+              top: lastDay == null ? 0 : 20,
+              bottom: 8,
+              right: 2,
+            ),
+            child: Text(
+              dayLabel,
+              style: t(12, w: FontWeight.w600, color: C.muted),
+            ),
+          ),
+        );
+        lastDay = dayLabel;
+      }
+
+      rows.add(_tile(transaction));
+    }
+
+    if (rows.isEmpty) {
+      return [
+        SizedBox(
+          height: 420,
+          child: EmptyState(
+            icon: Icons.receipt_long_rounded,
+            title: tr('empty_money_title'),
+            subtitle: tr('empty_money_sub'),
+            actionLabel: tr('empty_money_action'),
+            onAction: _openSheet,
+          ),
+        ),
+      ];
+    }
+
+    return [
+      _balanceCard(),
+      const SizedBox(height: 28),
+      ...rows,
+    ];
+  }
+
+  Widget _balanceCard() {
+    final thisMonth = _all.where((x) => _inMonth(x, Jalali.now()));
+
+    String amount(double value) => _hidden ? '••••••' : grouped(value);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 19, 20, 18),
+      decoration: BoxDecoration(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: C.border.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(tr('total_balance'), style: t(13, color: C.muted)),
+              const Spacer(),
+              Material(
+                color: C.raised,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _hidden = !_hidden);
+                  },
+                  child: SizedBox(
+                    width: 34,
+                    height: 34,
+                    child: Icon(
+                      _hidden
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 18,
+                      color: C.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: Text(
+              _hidden ? '••••••••' : toman(_balance),
+              key: ValueKey(_hidden),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t(28, w: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Container(height: 1, color: C.border),
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              _miniStat(
+                tr('income_month'),
+                amount(_sum(thisMonth, Kind.income)),
+                C.green,
+              ),
+              Container(
+                width: 1,
+                height: 34,
+                margin: const EdgeInsets.symmetric(horizontal: 14),
+                color: C.border,
+              ),
+              _miniStat(
+                tr('expense_month'),
+                amount(_sum(thisMonth, Kind.expense)),
+                C.red,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(String label, String value, Color color) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: t(11, color: C.muted)),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t(14, w: FontWeight.w600, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(Tx transaction) {
+    final category = catOf(transaction.kind, transaction.category);
+    final isIncome = transaction.kind == Kind.income;
+    final hasTitle = transaction.title.isNotEmpty;
+
+    return SwipeTile(
+      key: ValueKey(transaction.id),
+      id: transaction.id,
+      radius: 15,
+      animateRemoval: true,
+      onDelete: () => _remove(transaction),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _openSheet(edit: transaction),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+            child: Row(
+              children: [
+                Container(
+                  width: 43,
+                  height: 43,
+                  decoration: BoxDecoration(
+                    color: C.surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    category.icon,
+                    size: 19,
+                    color: transaction.kind.color,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        hasTitle ? transaction.title : category.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(14, w: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        hasTitle ? category.label : transaction.kind.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t(11, color: C.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  '${isIncome ? '+' : '−'}${grouped(transaction.amount)}',
+                  maxLines: 1,
+                  style: t(
+                    13,
+                    w: FontWeight.w600,
+                    color: isIncome ? C.green : C.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _reportTab() {
+    final list = _all
+        .where((x) => x.kind == _kind && _inMonth(x, _month))
+        .toList();
+
+    final total = list.fold(0.0, (sum, x) => sum + x.amount);
+    final weeks = List<double>.filled(5, 0);
+    final byCategory = <String, double>{};
+
+    for (final transaction in list) {
+      weeks[math.min((transaction.jalali.day - 1) ~/ 7, 4)] +=
+          transaction.amount;
+
+      final key = catOf(_kind, transaction.category).key;
+      byCategory[key] = (byCategory[key] ?? 0) + transaction.amount;
+    }
+
+    final sorted = byCategory.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    return [
+      _monthSwitcher(),
+      const SizedBox(height: 16),
+      Segmented(
+        labels: _reportLabels,
+        dots: [for (final kind in _reportKinds) kind.color],
+        index: _reportKinds.indexOf(_kind),
+        onChanged: (index) {
+          HapticFeedback.selectionClick();
+          setState(() => _kind = _reportKinds[index]);
+        },
+      ),
+      const SizedBox(height: 16),
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(trp('total_of_month', {'k': _kind.label}), style: t(12, color: C.muted)),
+            const SizedBox(height: 6),
+            Text(toman(total), style: t(25, w: FontWeight.w700)),
+            const SizedBox(height: 22),
+            _weekBars(weeks),
+          ],
+        ),
+      ),
+      const SizedBox(height: 14),
+      Panel(
+        child: sorted.isEmpty
+            ? _empty(
+                Icons.pie_chart_outline_rounded,
+                tr('no_data_month'),
+                tr('add_tx_for_report'),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('categories'), style: t(16, w: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  for (final entry in sorted)
+                    _catRow(
+                      catOf(_kind, entry.key),
+                      entry.value,
+                      total,
+                    ),
+                ],
+              ),
+      ),
+    ];
+  }
+
+  Widget _monthSwitcher() {
+    final now = Jalali.now();
+    final isCurrentMonth =
+        _month.year == now.year && _month.month == now.month;
+
+    ButtonStyle buttonStyle(bool enabled) {
+      return IconButton.styleFrom(
+        backgroundColor: C.surface,
+        foregroundColor: enabled ? C.text : C.dim,
+        fixedSize: const Size(42, 42),
+        shape: CircleBorder(
+          side: BorderSide(color: C.border),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        IconButton(
+          onPressed: () => _shiftMonth(-1),
+          style: buttonStyle(true),
+          icon: Icon(AppSettings.instance.isFa ? Icons.chevron_right_rounded : Icons.chevron_left_rounded),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              Text(
+                jMonth(_month),
+                textAlign: TextAlign.center,
+                style: t(16, w: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                fa(_month.year),
+                style: t(11, color: C.muted),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: isCurrentMonth ? null : () => _shiftMonth(1),
+          style: buttonStyle(!isCurrentMonth),
+          icon: Icon(AppSettings.instance.isFa ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
+        ),
+      ],
+    );
+  }
+
+  Widget _weekBars(List<double> weeks) {
+    final peak = weeks.reduce(math.max);
+
+    return SizedBox(
+      height: 142,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var index = 0; index < weeks.length; index++)
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Text(
+                    weeks[index] == 0
+                        ? '—'
+                        : _compactAmount(weeks[index]),
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    style: t(9, color: C.muted),
+                  ),
+                  const SizedBox(height: 7),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 320),
+                    curve: Curves.easeOutCubic,
+                    height: 5 + (peak == 0 ? 0 : weeks[index] / peak * 82),
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: weeks[index] == 0
+                          ? C.raised
+                          : _kind.color.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    _weekLabels[index],
+                    style: t(9, color: C.muted),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _compactAmount(double value) {
+    if (value >= 1000000000) {
+      return '${fa((value / 1000000000).toStringAsFixed(1))}B';
+    }
+    if (value >= 1000000) {
+      return '${fa((value / 1000000).toStringAsFixed(1))}M';
+    }
+    if (value >= 1000) {
+      return '${fa((value / 1000).round())}K';
+    }
+    return fa(value.round());
+  }
+
+  Widget _catRow(Cat category, double value, double total) {
+    final progress = total == 0 ? 0.0 : value / total;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: C.surface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  category.icon,
+                  size: 17,
+                  color: _kind.color,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(category.label, style: t(13)),
+              ),
+              Text(
+                toman(value),
+                style: t(12, w: FontWeight.w600),
+              ),
+              const SizedBox(width: 9),
+              SizedBox(
+                width: 38,
+                child: Text(
+                  '${fa((progress * 100).round())}${AppSettings.instance.isFa ? '٪' : '%'}',
+                  textAlign: TextAlign.end,
+                  style: t(11, color: C.muted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 4,
+              backgroundColor: C.raised,
+              color: _kind.color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _empty(IconData icon, String title, String hint) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
+      child: Center(
+        child: Column(
+          children: [
+            Icon(icon, size: 30, color: C.muted),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: t(14, w: FontWeight.w600),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: t(12, color: C.muted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

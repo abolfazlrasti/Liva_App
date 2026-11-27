@@ -1,0 +1,98 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Wrap a page body with [HeaderCollapse] and its top bar with
+/// [CollapsibleHeader]: scrolling down hides the bar, scrolling up brings it
+/// back (like the new X app).
+class HeaderCollapse extends StatefulWidget {
+  final Widget child;
+
+  const HeaderCollapse({super.key, required this.child});
+
+  @override
+  State<HeaderCollapse> createState() => _HeaderCollapseState();
+}
+
+class _HeaderCollapseState extends State<HeaderCollapse>
+    with SingleTickerProviderStateMixin {
+  static const double _range = 80; // px of scrolling for a full hide
+  late final AnimationController _hide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+  );
+
+  @override
+  void dispose() {
+    _hide.dispose();
+    super.dispose();
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+
+    if (n is ScrollUpdateNotification) {
+      final m = n.metrics;
+      if (m.pixels <= 8) {
+        if (_hide.value != 0) _hide.value = 0;
+      } else if (m.pixels <= m.maxScrollExtent) {
+        // Ignore the bounce past the end of the list.
+        final delta = n.scrollDelta ?? 0;
+        _hide.value = (_hide.value + delta / _range).clamp(0.0, 1.0);
+      }
+    } else if (n is ScrollEndNotification) {
+      final target = _hide.value > 0.5 ? 1.0 : 0.0;
+      if (_hide.value != target) {
+        _hide.animateTo(target, curve: Curves.easeOutCubic);
+      }
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _HeaderScope(
+      hide: _hide,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _HeaderScope extends InheritedWidget {
+  final Animation<double> hide;
+
+  const _HeaderScope({required this.hide, required super.child});
+
+  static Animation<double>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_HeaderScope>()?.hide;
+
+  @override
+  bool updateShouldNotify(_HeaderScope old) => hide != old.hide;
+}
+
+class CollapsibleHeader extends StatelessWidget {
+  final Widget child;
+
+  const CollapsibleHeader({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final hide = _HeaderScope.maybeOf(context);
+    if (hide == null) return child;
+
+    return AnimatedBuilder(
+      animation: hide,
+      child: child,
+      builder: (context, child) {
+        return IgnorePointer(
+          ignoring: hide.value > 0.95,
+          child: FractionalTranslation(
+            translation: Offset(0, -hide.value),
+            child: Opacity(opacity: 1 - hide.value * 0.6, child: child),
+          ),
+        );
+      },
+    );
+  }
+}
