@@ -7,9 +7,9 @@ import '../../data/stores/deadline_store.dart';
 import '../../widgets/sheet_frame.dart';
 import '../../widgets/pickers.dart';
 import '../../core/theme/palette.dart';
-import '../../Routes/ios_sheet.dart';
+import '../../routes/ios_sheet.dart';
 import '../../core/l10n/strings.dart';
-import '../calender/calendar_view.dart'; // OccasionData / OccasionType
+import '../calendar/calendar_view.dart'; // OccasionData / OccasionType
 
 
 /// Keeps only digits (Persian / Arabic digits are converted) and groups them
@@ -63,6 +63,7 @@ class DeadlineSheet extends StatefulWidget {
 }
 
 class _DeadlineSheetState extends State<DeadlineSheet> {
+  static const _edge = 12.0;
 
   final _formKey = GlobalKey<FormState>();
   final _titleCtrl = TextEditingController();

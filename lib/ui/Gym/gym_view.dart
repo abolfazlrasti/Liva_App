@@ -1,7 +1,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../Routes/ios_sheet.dart';
+import '../../routes/ios_sheet.dart';
 import 'page_view.dart';
 
 class GymView extends StatelessWidget {

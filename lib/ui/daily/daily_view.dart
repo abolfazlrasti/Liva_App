@@ -6,7 +6,7 @@ import '../../core/utils/layout.dart';
 import '../../data/stores/daily_store.dart';
 import '../../widgets/blur_header.dart';
 import '../../widgets/collapsible_header.dart';
-import '../calender/calendar_view.dart';
+import '../calendar/calendar_view.dart';
 import 'add_page.dart';
 import 'daily_detail_view.dart';
 import '../../core/theme/palette.dart';

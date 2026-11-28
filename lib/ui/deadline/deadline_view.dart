@@ -8,7 +8,6 @@ import '../../core/utils/layout.dart';
 import '../../data/stores/deadline_store.dart';
 import '../../widgets/blur_header.dart';
 import '../../widgets/collapsible_header.dart';
-// import '../../widgets/glass_panel.dart' show radiusFor;
 import 'deadline_sheet.dart';
 
 import 'dart:async';

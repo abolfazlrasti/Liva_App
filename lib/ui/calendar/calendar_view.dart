@@ -231,6 +231,7 @@ class _CalendarViewState extends State<CalendarView> {
   /// اگه ارتفاع نوار پایین اپت فرق داره این عدد رو تغییر بده.
   static const double bottomNavSpace = 110;
 
+  static const List<String> weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 
   static const List<String> gregorianMonths = [
     'January',

@@ -1,18 +1,17 @@
 
 import 'package:material_ui/material_ui.dart';
-import '../../core/settings/app_settings.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'package:shamsi_date/shamsi_date.dart';
 
-import '../../Routes/routes.dart';
-import '../../Routes/ios_sheet.dart';
+import '../../routes/routes.dart';
+import '../../routes/ios_sheet.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/navigation/page_actions.dart';
 import '../../widgets/glass_panel.dart';
-import '../calender/calendar_view.dart';
+import '../calendar/calendar_view.dart';
 import '../daily/add_page.dart';
 import '../../core/theme/palette.dart';
 
@@ -66,10 +65,6 @@ class _NavigationbarviewState extends State<Navigationbarview>
   // ---- Animation --------------------------------------------------------
   late final AnimationController _controller;
 
-  /// Plays when the page changes: the new page fades and slides in softly.
-  late final AnimationController _pageCtrl;
-  double _pageDir = 1;
-
   // Critically damped (ratio 1): no overshoot. The controller clamps to 0..1,
   // so an underdamped spring would hit the end with speed and stop abruptly.
   // Closing is a little softer than opening.
@@ -106,7 +101,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
     _NavItem(
       labelKey: 'nav_dashboard',
       icon: Symbols.space_dashboard_rounded,
-      route: '/Dashbord',
+      route: '/Dashboard',
     ),
     _NavItem(labelKey: 'nav_daily', icon: Symbols.task_alt_rounded, route: '/Daily'),
     _NavItem(labelKey: 'nav_finance', icon: Symbols.wallet_rounded, route: '/Money'),
@@ -140,16 +135,10 @@ class _NavigationbarviewState extends State<Navigationbarview>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this);
-    _pageCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-      value: 1,
-    );
   }
 
   @override
   void dispose() {
-    _pageCtrl.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -246,13 +235,6 @@ class _NavigationbarviewState extends State<Navigationbarview>
 
     if (routes[item.route] == null) return;
 
-    if (index != _selectedIndex) {
-      // Moving to a later tab: the page enters from the end side.
-      _pageDir = (index > _selectedIndex ? 1.0 : -1.0) *
-          (AppSettings.instance.isFa ? -1.0 : 1.0);
-      _pageCtrl.forward(from: 0);
-    }
-
     setState(() {
       _selectedIndex = index;
       _visited.add(index);
@@ -311,7 +293,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
     await showIosSheet<void>(
       context,
       AddPage(
-        date: _allItems[_selectedIndex].route == '/Dashbord'
+        date: _allItems[_selectedIndex].route == '/Dashboard'
             ? Jalali.now()
             : CalendarView.sharedSelectedDate.value,
       ),
@@ -376,30 +358,14 @@ class _NavigationbarviewState extends State<Navigationbarview>
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: AnimatedBuilder(
-              animation: _pageCtrl,
-              builder: (context, child) {
-                final t = Curves.easeOutCubic.transform(_pageCtrl.value);
-                if (t >= 1) return child!;
-                return Opacity(
-                  opacity: Curves.easeOut.transform(
-                    (_pageCtrl.value / 0.7).clamp(0.0, 1.0),
-                  ),
-                  child: Transform.translate(
-                    offset: Offset(_pageDir * 28 * (1 - t), 0),
-                    child: child,
-                  ),
-                );
-              },
-              child: IndexedStack(
-                index: _selectedIndex,
-                children: [
-                  for (int i = 0; i < _allItems.length; i++)
-                    _visited.contains(i)
-                        ? _pageFor(_allItems[i].route)
-                        : const SizedBox.shrink(),
-                ],
-              ),
+            child: IndexedStack(
+              index: _selectedIndex,
+              children: [
+                for (int i = 0; i < _allItems.length; i++)
+                  _visited.contains(i)
+                      ? _pageFor(_allItems[i].route)
+                      : const SizedBox.shrink(),
+              ],
             ),
           ),
           Positioned.fill(

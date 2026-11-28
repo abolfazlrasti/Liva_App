@@ -10,7 +10,7 @@ import '../../data/storage/app_storage.dart';
 import '../../data/stores/money_store.dart';
 import '../../widgets/blur_header.dart';
 import '../../widgets/collapsible_header.dart';
-import '../Dashbord/dashboard_data.dart';
+import '../dashboard/dashboard_data.dart';
 import 'money_sheets.dart';
 import 'money_widgets.dart';
 import '../../core/theme/palette.dart';

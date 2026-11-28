@@ -1,8 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../Routes/routes.dart';
+import '../routes/routes.dart';
 import '../ui/navigation/navigation_bar.dart';
+import '../ui/welcome/welcome_view.dart';
 import 'services/notification_service.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
@@ -59,7 +60,9 @@ class _LivaAppState extends State<LivaApp> {
               ),
             );
           },
-          initialRoute: Navigationbarview.routeName,
+          home: settings.welcomeSeen
+              ? const Navigationbarview()
+              : const WelcomeView(),
           routes: routes,
         );
       },

@@ -13,6 +13,7 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
   static const _kTheme = 'settings_theme_v1';
   static const _kLang = 'settings_lang_v1';
   static const _kNotif = 'settings_notifications_v1';
+  static const _kWelcome = 'welcome_seen_v1';
 
   ThemeMode _themeMode = ThemeMode.system;
   String _lang = 'en';
@@ -22,6 +23,8 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
   String get languageCode => _lang;
   bool get isFa => _lang == 'fa';
   bool get notificationsEnabled => _notifications;
+  bool get welcomeSeen => _welcomeSeen;
+  bool _welcomeSeen = false;
   Locale get locale => Locale(_lang);
   TextDirection get direction => isFa ? TextDirection.rtl : TextDirection.ltr;
 
@@ -37,9 +40,19 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
     if (lang == 'fa' || lang == 'en') _lang = lang!;
 
     _notifications = await AppStorage.readBool(_kNotif, fallback: true);
+    _welcomeSeen = await AppStorage.readBool(_kWelcome, fallback: false);
 
     _syncPalette();
     WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// The welcome page is shown only once. No notification on purpose: the
+  /// app keeps showing the page that is on screen until it navigates away.
+  Future<void> markWelcomeSeen() async {
+    _welcomeSeen = true;
+    try {
+      await AppStorage.writeBool(_kWelcome, true);
+    } catch (_) {}
   }
 
   @override

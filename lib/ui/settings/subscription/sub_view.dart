@@ -41,7 +41,7 @@ class _SubViewState extends State<SubView> {
           Positioned.fill(
             child: BackdropFilter(
               filter: _filter,
-              child: DecoratedBox(
+              child: const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,

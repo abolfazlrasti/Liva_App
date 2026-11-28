@@ -26,14 +26,16 @@ Future<T?> showIosSheet<T>(
       // Every sheet gets the same environment: layout direction of the app
       // language, a Material ancestor (ink / text fields need one) and its
       // own English localizations (the app only ships the default ones).
-      Widget content = Directionality(
-        textDirection: AppSettings.instance.direction,
-        child: Localizations(
-          locale: const Locale('en'),
-          delegates: const [
-            DefaultWidgetsLocalizations.delegate,
-            DefaultMaterialLocalizations.delegate,
-          ],
+      Widget content = Localizations(
+        locale: const Locale('en'),
+        delegates: const [
+          DefaultWidgetsLocalizations.delegate,
+          DefaultMaterialLocalizations.delegate,
+        ],
+        // Localizations forces LTR for English, so the app's layout
+        // direction must be applied INSIDE it.
+        child: Directionality(
+          textDirection: AppSettings.instance.direction,
           child: Material(type: MaterialType.transparency, child: child),
         ),
       );

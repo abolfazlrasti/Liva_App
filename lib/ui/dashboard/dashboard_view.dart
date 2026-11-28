@@ -57,16 +57,16 @@ String _fmt(num value) {
 
 String _hm(TimeOfDay time) => fmtTime24(time);
 
-class DashbordView extends StatefulWidget {
-  static String routeName = '/Dashbord';
+class DashboardView extends StatefulWidget {
+  static String routeName = '/Dashboard';
 
-  const DashbordView({super.key});
+  const DashboardView({super.key});
 
   @override
-  State<DashbordView> createState() => _DashbordViewState();
+  State<DashboardView> createState() => _DashboardViewState();
 }
 
-class _DashbordViewState extends State<DashbordView> {
+class _DashboardViewState extends State<DashboardView> {
   final _daily = DailyStore.instance;
   final _deadlines = DeadlineStore.instance;
 

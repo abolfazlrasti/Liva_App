@@ -1,12 +1,12 @@
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../core/services/reminder_scheduler.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-// import '../../Routes/ios_sheet.dart';
 import '../../core/l10n/strings.dart';
+import '../../core/services/feedback_service.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/services/reminder_scheduler.dart';
 import '../../core/services/update_service.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
@@ -15,10 +15,11 @@ import '../../data/backup/liv_backup.dart';
 import '../../data/stores/daily_store.dart';
 import '../../data/stores/deadline_store.dart';
 import '../../data/stores/shopping_store.dart';
+import '../../routes/ios_sheet.dart';
 import '../../widgets/blur_header.dart';
 import '../../widgets/choice_sheet.dart';
 import '../../widgets/collapsible_header.dart';
-import '../../widgets/glass_panel.dart' show radiusFor;
+import '../../widgets/settings_tiles.dart';
 
 class SettingsView extends StatefulWidget {
   static String routeName = '/settings';
@@ -277,6 +278,13 @@ class _SettingsViewState extends State<SettingsView>
     }
   }
 
+  // ── Feedback ──────────────────────────────────────────────────────────
+
+  Future<void> _sendFeedback() async {
+    final opened = await FeedbackService.send();
+    if (!opened) _snack(tr('no_email_app'));
+  }
+
   // ── Update ────────────────────────────────────────────────────────────
 
   Future<void> _checkUpdate() async {
@@ -327,17 +335,17 @@ class _SettingsViewState extends State<SettingsView>
                             kNavBarSpace + media.viewPadding.bottom + 18,
                           ),
                           children: [
-                            _Group(
+                            SettingsGroup(
                               chevron: chevron,
                               rows: [
                                 // Shown but disabled for now.
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.person_outline_rounded,
                                   title: tr('account'),
                                   dimmed: true,
                                   onTap: () => _snack(tr('coming_soon')),
                                 ),
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.workspace_premium_outlined,
                                   title: tr('subscription'),
                                   dimmed: true,
@@ -345,11 +353,11 @@ class _SettingsViewState extends State<SettingsView>
                                 ),
                               ],
                             ),
-                            const _Gap(),
-                            _Group(
+                            const SettingsGap(),
+                            SettingsGroup(
                               chevron: chevron,
                               rows: [
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.translate_rounded,
                                   title: tr('language'),
                                   value: _settings.isFa
@@ -357,7 +365,7 @@ class _SettingsViewState extends State<SettingsView>
                                       : tr('lang_en'),
                                   onTap: _pickLanguage,
                                 ),
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.contrast_rounded,
                                   title: tr('appearance'),
                                   value: _themeLabel,
@@ -365,12 +373,12 @@ class _SettingsViewState extends State<SettingsView>
                                 ),
                               ],
                             ),
-                            const _Gap(),
-                            _Label(tr('notifications')),
-                            _Group(
+                            const SettingsGap(),
+                            SettingsLabel(tr('notifications')),
+                            SettingsGroup(
                               chevron: chevron,
                               rows: [
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.notifications_active_outlined,
                                   title: tr('reminders'),
                                   subtitle:
@@ -389,7 +397,7 @@ class _SettingsViewState extends State<SettingsView>
                                     }
                                   },
                                 ),
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.alarm_rounded,
                                   title: tr('test_alarm'),
                                   subtitle: tr('test_alarm_sub'),
@@ -397,18 +405,18 @@ class _SettingsViewState extends State<SettingsView>
                                 ),
                               ],
                             ),
-                            const _Gap(),
-                            _Label(tr('data')),
-                            _Group(
+                            const SettingsGap(),
+                            SettingsLabel(tr('data')),
+                            SettingsGroup(
                               chevron: chevron,
                               rows: [
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.upload_file_rounded,
                                   title: tr('export_data'),
                                   subtitle: tr('export_data_sub'),
                                   onTap: _export,
                                 ),
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.download_rounded,
                                   title: tr('import_data'),
                                   subtitle: tr('import_data_sub'),
@@ -416,12 +424,12 @@ class _SettingsViewState extends State<SettingsView>
                                 ),
                               ],
                             ),
-                            const _Gap(),
-                            _Label(tr('about')),
-                            _Group(
+                            const SettingsGap(),
+                            SettingsLabel(tr('about')),
+                            SettingsGroup(
                               chevron: chevron,
                               rows: [
-                                _Row(
+                                SettingsRow(
                                   icon: Icons.system_update_alt_rounded,
                                   title: tr('check_update'),
                                   trailing: _checking
@@ -434,6 +442,12 @@ class _SettingsViewState extends State<SettingsView>
                                         )
                                       : null,
                                   onTap: _checkUpdate,
+                                ),
+                                SettingsRow(
+                                  icon: Icons.feedback_outlined,
+                                  title: tr('feedback'),
+                                  subtitle: tr('feedback_sub'),
+                                  onTap: _sendFeedback,
                                 ),
                               ],
                             ),
@@ -498,157 +512,6 @@ class _SettingsViewState extends State<SettingsView>
           ),
         );
       },
-    );
-  }
-}
-
-class _Row {
-  final IconData icon;
-  final String title;
-  final String? subtitle;
-  final String? value;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  /// Looks disabled (dimmed) but still reacts to taps.
-  final bool dimmed;
-
-  const _Row({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.value,
-    this.trailing,
-    this.onTap,
-    this.dimmed = false,
-  });
-}
-
-class _Gap extends StatelessWidget {
-  const _Gap();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox(height: 20);
-}
-
-class _Label extends StatelessWidget {
-  final String text;
-
-  const _Label(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: P.textSec,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-/// Grouped rows: big radius outside, small radius between rows, 2px gaps.
-class _Group extends StatelessWidget {
-  final List<_Row> rows;
-  final IconData chevron;
-
-  const _Group({required this.rows, required this.chevron});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < rows.length; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 2),
-            child: _Tile(
-              row: rows[i],
-              chevron: chevron,
-              radius: radiusFor(i == 0, i == rows.length - 1),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  final _Row row;
-  final IconData chevron;
-  final BorderRadius radius;
-
-  const _Tile({required this.row, required this.chevron, required this.radius});
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: row.dimmed ? 0.45 : 1,
-      child: Material(
-      color: P.surface,
-      borderRadius: radius,
-      child: InkWell(
-        borderRadius: radius,
-        onTap: row.onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                Icon(row.icon, size: 22, color: P.textSec),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        row.title,
-                        style: TextStyle(
-                          color: P.text,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (row.subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          row.subtitle!,
-                          style: TextStyle(
-                            color: P.textSec,
-                            fontSize: 12.5,
-                            height: 1.35,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (row.value != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    row.value!,
-                    style: TextStyle(color: P.textSec, fontSize: 15),
-                  ),
-                ],
-                if (row.trailing != null) ...[
-                  const SizedBox(width: 8),
-                  row.trailing!,
-                ] else if (row.onTap != null && row.value != null ||
-                    (row.onTap != null && row.subtitle == null)) ...[
-                  const SizedBox(width: 4),
-                  Icon(chevron, size: 22, color: P.textDim),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-      ),
     );
   }
 }

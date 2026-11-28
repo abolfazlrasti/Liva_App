@@ -7,10 +7,10 @@ import '../../core/utils/format.dart';
 import '../../widgets/glass_panel.dart' show SurfacePanel;
 import '../../widgets/pickers.dart' show showDateTimeSheet;
 import '../../widgets/sheet_frame.dart';
-import '../calender/calendar_view.dart';
+import '../calendar/calendar_view.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
-import '../../Routes/ios_sheet.dart';
+import '../../routes/ios_sheet.dart';
 import '../../core/l10n/strings.dart';
 
 // ---------------------------------------------------------------------------
