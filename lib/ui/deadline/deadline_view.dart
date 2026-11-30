@@ -722,6 +722,29 @@ class DeadlineDetailView extends StatelessWidget {
 
         return DetailScaffold(
           title: tr('deadline_details'),
+          actions: DetailActions(
+            primaryLabel: d.done ? tr('mark_undone') : tr('mark_done'),
+            onPrimary: () {
+              HapticFeedback.selectionClick();
+              store.toggleDone(d);
+            },
+            editLabel: tr('edit'),
+            onEdit: () => DeadlineSheet.open(context, deadline: d),
+            deleteLabel: tr('delete'),
+            onDelete: () async {
+              final ok = await confirmDeleteDeadline(context);
+              if (ok == true && context.mounted) {
+                store.remove(d);
+                HapticFeedback.mediumImpact();
+                showUndoSnack(
+                  context,
+                  message: tr('deadline_deleted'),
+                  onUndo: () => store.restore(d),
+                );
+                Navigator.pop(context);
+              }
+            },
+          ),
           children: [
             DetailSummary(
               icon: d.category.icon,
@@ -764,29 +787,6 @@ class DeadlineDetailView extends StatelessWidget {
               empty: d.note.isEmpty,
             ),
           ],
-          actions: DetailActions(
-            primaryLabel: d.done ? tr('mark_undone') : tr('mark_done'),
-            onPrimary: () {
-              HapticFeedback.selectionClick();
-              store.toggleDone(d);
-            },
-            editLabel: tr('edit'),
-            onEdit: () => DeadlineSheet.open(context, deadline: d),
-            deleteLabel: tr('delete'),
-            onDelete: () async {
-              final ok = await confirmDeleteDeadline(context);
-              if (ok == true && context.mounted) {
-                store.remove(d);
-                HapticFeedback.mediumImpact();
-                showUndoSnack(
-                  context,
-                  message: tr('deadline_deleted'),
-                  onUndo: () => store.restore(d),
-                );
-                Navigator.pop(context);
-              }
-            },
-          ),
         );
       },
     );

@@ -99,7 +99,7 @@ class _SwipeTileState extends State<SwipeTile>
     // Swipe directions are physical (right = delete) in both languages.
     return SizeTransition(
       sizeFactor: _size,
-      axisAlignment: -1,
+      alignment: Alignment.topCenter,
       child: FadeTransition(
         opacity: _c,
         child: Directionality(

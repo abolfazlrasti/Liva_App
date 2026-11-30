@@ -201,25 +201,6 @@ class NotificationService {
     }
   }
 
-  /// Current state, used by the "Test alarm" button in Settings.
-  Future<({bool ready, bool allowed, bool exact, int pending})> diagnose() async {
-    final android = _android;
-    var exact = false;
-    var pending = 0;
-    try {
-      exact = await android?.canScheduleExactNotifications() ?? false;
-    } catch (_) {}
-    try {
-      pending = (await _plugin.pendingNotificationRequests()).length;
-    } catch (_) {}
-    return (
-      ready: _ready,
-      allowed: await canPostNotifications,
-      exact: exact,
-      pending: pending,
-    );
-  }
-
   Future<void> cancelAllPending() async {
     if (!_ready) return;
     try {

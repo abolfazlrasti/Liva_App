@@ -113,7 +113,7 @@ class _ProfileViewState extends State<ProfileView> {
           Positioned.fill(
             child: BackdropFilter(
               filter: _filter,
-              child: const DecoratedBox(
+              child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,

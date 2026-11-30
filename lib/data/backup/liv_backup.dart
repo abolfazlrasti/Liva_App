@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 
 import '../storage/app_storage.dart';
 
@@ -89,7 +89,7 @@ abstract final class LivBackup {
     return restored;
   }
 
-  /// Opens the system save dialog.
+  /// Opens the system save dialog. Returns false when the user cancels.
   static Future<bool> export() async {
     final bytes = await encode();
     final now = DateTime.now();
@@ -99,25 +99,39 @@ abstract final class LivBackup {
     final name =
         'liva-${now.year}${two(now.month)}${two(now.day)}.$extension';
 
-    final path = await FilePicker.saveFile(
-      dialogTitle: 'Export Liva data',
-      fileName: name,
-      bytes: bytes,
-    );
+    // The dialog copies from a real file, so write a temporary one first.
+    final temp = File('${Directory.systemTemp.path}/$name');
+    await temp.writeAsBytes(bytes, flush: true);
 
-    return path != null;
+    try {
+      final path = await FlutterFileDialog.saveFile(
+        params: SaveFileDialogParams(sourceFilePath: temp.path),
+      );
+
+      return path != null;
+    } finally {
+      if (await temp.exists()) await temp.delete();
+    }
   }
 
   /// Opens the file picker and restores the selected backup.
+  /// Returns null when the user cancels.
   static Future<int?> import() async {
-    final file = await FilePicker.pickFile(
-      type: FileType.any,
+    // No extension filter on purpose: Android often does not know ".liv".
+    // [restore] checks the file header itself.
+    final path = await FlutterFileDialog.pickFile(
+      params: const OpenFileDialogParams(),
     );
 
-    if (file == null) return null;
+    if (path == null) return null;
 
-    final bytes = await file.readAsBytes();
+    final file = File(path);
 
-    return restore(bytes);
+    try {
+      return await restore(await file.readAsBytes());
+    } finally {
+      // The picker copied the file into the app cache; clean it up.
+      if (await file.exists()) await file.delete();
+    }
   }
 }

@@ -39,6 +39,24 @@ class DailyDetailView extends StatelessWidget {
 
         return DetailScaffold(
           title: tr('activity_details'),
+          actions: DetailActions(
+            primaryLabel: task.done ? tr('mark_undone') : tr('mark_done'),
+            onPrimary: () {
+              HapticFeedback.selectionClick();
+              store.toggle(task);
+            },
+            editLabel: tr('edit'),
+            onEdit: () => AddPage.open(context, task: task, date: date),
+            deleteLabel: tr('delete'),
+            onDelete: () async {
+              final ok = await deleteActivity(
+                context,
+                date: date,
+                task: task,
+              );
+              if (ok && context.mounted) Navigator.pop(context);
+            },
+          ),
           children: [
             DetailSummary(
               icon: Icons.task_alt_rounded,
@@ -81,24 +99,6 @@ class DailyDetailView extends StatelessWidget {
               empty: task.note.trim().isEmpty,
             ),
           ],
-          actions: DetailActions(
-            primaryLabel: task.done ? tr('mark_undone') : tr('mark_done'),
-            onPrimary: () {
-              HapticFeedback.selectionClick();
-              store.toggle(task);
-            },
-            editLabel: tr('edit'),
-            onEdit: () => AddPage.open(context, task: task, date: date),
-            deleteLabel: tr('delete'),
-            onDelete: () async {
-              final ok = await deleteActivity(
-                context,
-                date: date,
-                task: task,
-              );
-              if (ok && context.mounted) Navigator.pop(context);
-            },
-          ),
         );
       },
     );

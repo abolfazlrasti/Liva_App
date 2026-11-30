@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,9 +25,15 @@ Future<void> main() async {
     DailyStore.instance.load(),
     DeadlineStore.instance.load(),
     ShoppingStore.instance.load(),
-    NotificationService.instance.init(),
   ]);
 
-  ReminderScheduler.instance.start();
   runApp(const LivaApp());
+
+  // Notifications are not needed for the first frame, so they start after it
+  // (faster cold start). The scheduler waits until they are ready.
+  unawaited(
+    NotificationService.instance.init().then(
+      (_) => ReminderScheduler.instance.start(),
+    ),
+  );
 }

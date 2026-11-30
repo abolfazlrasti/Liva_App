@@ -27,7 +27,7 @@ class SettingsRow {
 }
 
 class SettingsGap extends StatelessWidget {
-  const SettingsGap();
+  const SettingsGap({super.key});
 
   @override
   Widget build(BuildContext context) => const SizedBox(height: 20);
@@ -36,7 +36,7 @@ class SettingsGap extends StatelessWidget {
 class SettingsLabel extends StatelessWidget {
   final String text;
 
-  const SettingsLabel(this.text);
+  const SettingsLabel(this.text, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +59,7 @@ class SettingsGroup extends StatelessWidget {
   final List<SettingsRow> rows;
   final IconData chevron;
 
-  const SettingsGroup({required this.rows, required this.chevron});
+  const SettingsGroup({super.key, required this.rows, required this.chevron});
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +84,12 @@ class SettingsTile extends StatelessWidget {
   final IconData chevron;
   final BorderRadius radius;
 
-  const SettingsTile({required this.row, required this.chevron, required this.radius});
+  const SettingsTile({
+    super.key,
+    required this.row,
+    required this.chevron,
+    required this.radius,
+  });
 
   @override
   Widget build(BuildContext context) {

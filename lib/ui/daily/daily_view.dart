@@ -880,7 +880,7 @@ class _TaskTile extends StatelessWidget {
                             ),
                             if (task.repeat != DailyRepeat.none) ...[
                               const SizedBox(width: 8),
-                              Icon(Icons.repeat_rounded, size: 17, color: _muted),
+                              Icon(Icons.cached_rounded, size: 17, color: _muted),
                             ],
                           ],
                         ),

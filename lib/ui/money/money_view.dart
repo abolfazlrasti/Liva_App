@@ -211,13 +211,20 @@ class _MoneyviewState extends State<Moneyview> {
                 Positioned.fill(
                   child: Directionality(
                     textDirection: AppSettings.instance.direction,
-                    child: ListView(
-                      key: PageStorageKey('money_$_tab'),
-                      physics: const BouncingScrollPhysics(),
-                      padding: listPadding,
-                      children: _tab == 0
-                          ? _transactionsTab()
-                          : _reportTab(),
+                    // Lazy list: only the rows on screen are laid out, so a
+                    // long transaction history stays smooth.
+                    child: Builder(
+                      builder: (_) {
+                        final rows =
+                            _tab == 0 ? _transactionsTab() : _reportTab();
+                        return ListView.builder(
+                          key: PageStorageKey('money_$_tab'),
+                          physics: const BouncingScrollPhysics(),
+                          padding: listPadding,
+                          itemCount: rows.length,
+                          itemBuilder: (_, i) => rows[i],
+                        );
+                      },
                     ),
                   ),
                 ),

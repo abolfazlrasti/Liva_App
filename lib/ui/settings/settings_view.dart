@@ -90,7 +90,11 @@ class _SettingsViewState extends State<SettingsView>
       if (!mounted) return;
       setState(() {
         _version = pkg.version;
-        _versionLine = 'Liva for Android v${pkg.version} (${pkg.buildNumber})';
+        // `flutter build --split-per-abi` adds 1000 / 2000 / 4000 to the build
+        // number (armeabi-v7a / arm64-v8a / x86_64). Show the real number.
+        final raw = int.tryParse(pkg.buildNumber) ?? 0;
+        final build = raw >= 1000 ? raw % 1000 : raw;
+        _versionLine = 'Liva for Android v${pkg.version} ($build)';
         _buildLine = abi.isEmpty ? source : '$source $abi';
       });
     } catch (_) {}
@@ -180,49 +184,8 @@ class _SettingsViewState extends State<SettingsView>
       _snack(tr('notif_allow_hint'));
       return;
     }
-
-    // 1) immediately (shows whether notifications work at all)
-    final shown = await service.showNow(
-      title: 'Liva',
-      body: tr('diag_now'),
-      alarm: false,
-    );
-    // 2) in 5 seconds through the alarm manager (shows whether scheduling works)
-    final scheduled = await service.schedule(
-      id: 900000,
-      at: DateTime.now().add(const Duration(seconds: 5)),
-      title: 'Liva',
-      body: tr('n_alarm'),
-      alarm: true,
-    );
-    final info = await service.diagnose();
-    if (!mounted) return;
-
-    String yn(bool v) => v ? tr('diag_yes') : tr('diag_no');
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: _settings.direction,
-        child: AlertDialog(
-          title: Text(tr('test_alarm')),
-          content: Text(
-            '${tr('diag_ready')}: ${yn(info.ready)}\n'
-            '${tr('diag_allowed')}: ${yn(info.allowed)}\n'
-            '${tr('diag_exact')}: ${yn(info.exact)}\n'
-            '${tr('diag_shown')}: ${yn(shown)}\n'
-            '${tr('diag_scheduled')}: ${yn(scheduled)}\n'
-            '${tr('diag_pending')}: ${numText(info.pending)}\n\n'
-            '${tr('diag_hint')}',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(tr('done')),
-            ),
-          ],
-        ),
-      ),
-    );
+    // Rings right away through the alarm channel (no dialog).
+    await service.showNow(title: 'Liva', body: tr('n_alarm'), alarm: true);
   }
 
   // ── Backup ────────────────────────────────────────────────────────────
