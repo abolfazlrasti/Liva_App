@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/palette.dart';
 import 'app_motion.dart';
+import 'liva_icons.dart';
 
 /// One empty-state design for every page (first launch, or after the user
 /// deleted everything).
 class EmptyState extends StatelessWidget {
-  final IconData icon;
+  final LivaIcon icon;
   final String title;
   final String? subtitle;
   final String? actionLabel;
@@ -39,7 +40,7 @@ class EmptyState extends StatelessWidget {
                   color: P.raised,
                   borderRadius: BorderRadius.circular(26),
                 ),
-                child: Icon(icon, size: 34, color: P.textSec),
+                child: LivaIconView(icon, size: 34, color: P.textSec),
               ),
               const SizedBox(height: 20),
               Text(

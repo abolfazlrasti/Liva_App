@@ -5,6 +5,7 @@ import '../../core/l10n/strings.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
 import '../navigation/navigation_bar.dart';
+import '../../widgets/liva_icons.dart';
 
 /// Shown once, the first time the app is opened after install.
 /// Top: app bar with "Welcome". Middle: dashboard preview with the word
@@ -170,6 +171,7 @@ class _DepthHero extends StatelessWidget {
               'Liva',
               style: TextStyle(
                 fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 52,
                 height: 1.1,
                 fontWeight: FontWeight.w800,
@@ -268,7 +270,7 @@ class _DashboardPeek extends StatelessWidget {
             border: Border.all(color: done ? P.text : (box ?? P.textDim), width: 1.8),
           ),
           child: done
-              ? Icon(Icons.check_rounded, size: 14, color: P.onAccent)
+              ? LivaIconView(LivaIcons.check, size: 14, color: P.onAccent)
               : null,
         ),
         const SizedBox(width: 12),

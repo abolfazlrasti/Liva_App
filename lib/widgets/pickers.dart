@@ -1,13 +1,15 @@
+import '../core/settings/fx.dart';
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../core/calendar/liva_calendar.dart';
 
 import '../core/l10n/strings.dart';
 import '../core/settings/app_settings.dart';
 import '../core/theme/palette.dart';
 import '../core/utils/format.dart';
 import 'glass_panel.dart';
+import 'liva_icons.dart';
 
 Color get kBackground => P.bg;
 Color get kText => P.text;
@@ -117,7 +119,7 @@ Future<T?> showGlassOptions<T>({
                                   ),
                                 ),
                                 AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
+                                  duration: Fx.d(160),
                                   width: 21,
                                   height: 21,
                                   decoration: BoxDecoration(
@@ -133,8 +135,8 @@ Future<T?> showGlassOptions<T>({
                                     ),
                                   ),
                                   child: values[i] == selected
-                                      ? Icon(
-                                          Icons.check_rounded,
+                                      ? LivaIconView(
+                                          LivaIcons.check,
                                           size: 14,
                                           color: P.onAccent,
                                         )
@@ -320,6 +322,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                 i.toString().padLeft(2, '0'),
                 style: TextStyle(
                   fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                   fontSize: 26,
                   fontWeight: FontWeight.w500,
                   color: kText,
@@ -372,6 +375,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                       ':',
                       style: TextStyle(
                         fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 26,
                         fontWeight: FontWeight.w500,
                         color: kText,
@@ -407,7 +411,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
           child: SurfacePanel(
             radius: BorderRadius.circular(32),
             child: AnimatedSize(
-              duration: const Duration(milliseconds: 220),
+              duration: Fx.d(220),
               curve: Curves.easeOutCubic,
               alignment: Alignment.topCenter,
               child: SingleChildScrollView(
@@ -426,8 +430,8 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                               child: isTime
                                   ? IconButton(
                                       onPressed: () => _goTo(0),
-                                      icon: Icon(
-                                        Icons.arrow_back_ios_new_rounded,
+                                      icon: LivaIconView(
+                                        LivaIcons.chevronLeft,
                                         color: kText,
                                         size: 20,
                                       ),
@@ -450,8 +454,8 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                               width: 48,
                               child: IconButton(
                                 onPressed: () => Navigator.pop(context),
-                                icon: Icon(
-                                  Icons.close_rounded,
+                                icon: LivaIconView(
+                                  LivaIcons.close,
                                   color: kText,
                                   size: 24,
                                 ),
@@ -569,13 +573,13 @@ class _MiniCalendarState extends State<_MiniCalendar> {
     setState(() => _month = Jalali(index ~/ 12, index % 12 + 1, 1));
   }
 
-  Widget _arrow(IconData icon, VoidCallback onTap) {
+  Widget _arrow(LivaIcon icon, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Icon(icon, size: 26, color: P.text),
+        child: LivaIconView(icon, size: 26, color: P.text),
       ),
     );
   }
@@ -607,6 +611,7 @@ class _MiniCalendarState extends State<_MiniCalendar> {
                     '${_month.year}',
                     style: TextStyle(
                       fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                       fontSize: 11,
                       color: kTextSec,
                     ),
@@ -631,8 +636,8 @@ class _MiniCalendarState extends State<_MiniCalendar> {
               ),
             ),
             const SizedBox(width: 4),
-            _arrow(Icons.chevron_left_rounded, () => _shift(1)),
-            _arrow(Icons.chevron_right_rounded, () => _shift(-1)),
+            _arrow(LivaIcons.chevronLeft, () => _shift(1)),
+            _arrow(LivaIcons.chevronRight, () => _shift(-1)),
           ],
         ),
         const SizedBox(height: 10),
@@ -686,7 +691,7 @@ class _MiniCalendarState extends State<_MiniCalendar> {
         height: 46,
         child: Center(
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
+            duration: Fx.d(160),
             width: 40,
             height: 40,
             decoration: BoxDecoration(
@@ -701,6 +706,7 @@ class _MiniCalendarState extends State<_MiniCalendar> {
                 '$day',
                 style: TextStyle(
                   fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                   fontSize: 16,
                   fontWeight: selected || today
                       ? FontWeight.w700

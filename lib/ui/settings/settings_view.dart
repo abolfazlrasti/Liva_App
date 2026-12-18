@@ -5,9 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/services/feedback_service.dart';
-import '../../core/services/notification_service.dart';
-import '../../core/services/reminder_scheduler.dart';
-import '../../core/services/update_service.dart';
+import '../../core/notifications/notifications.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
 import '../../core/utils/layout.dart';
@@ -15,11 +13,12 @@ import '../../data/backup/liv_backup.dart';
 import '../../data/stores/daily_store.dart';
 import '../../data/stores/deadline_store.dart';
 import '../../data/stores/shopping_store.dart';
-import '../../routes/ios_sheet.dart';
 import '../../widgets/blur_header.dart';
 import '../../widgets/choice_sheet.dart';
 import '../../widgets/collapsible_header.dart';
 import '../../widgets/settings_tiles.dart';
+import '../../widgets/liva_icons.dart';
+import 'animations_sheet.dart';
 
 class SettingsView extends StatefulWidget {
   static String routeName = '/settings';
@@ -34,10 +33,8 @@ class _SettingsViewState extends State<SettingsView>
     with WidgetsBindingObserver {
   final AppSettings _settings = AppSettings.instance;
 
-  String _version = '';
   String _versionLine = 'Liva for Android';
   String _buildLine = '';
-  bool _checking = false;
   double _headerHeight = 80;
 
   bool _osAllowed = true;
@@ -62,8 +59,8 @@ class _SettingsViewState extends State<SettingsView>
   }
 
   Future<void> _refreshPermission() async {
-    final ok = await NotificationService.instance.canPostNotifications;
-    if (ok) ReminderScheduler.instance.forceSync();
+    final ok = await Notifications.instance.canPost;
+    if (ok) Notifications.instance.forceSync();
     if (mounted && ok != _osAllowed) setState(() => _osAllowed = ok);
   }
 
@@ -89,12 +86,7 @@ class _SettingsViewState extends State<SettingsView>
 
       if (!mounted) return;
       setState(() {
-        _version = pkg.version;
-        // `flutter build --split-per-abi` adds 1000 / 2000 / 4000 to the build
-        // number (armeabi-v7a / arm64-v8a / x86_64). Show the real number.
-        final raw = int.tryParse(pkg.buildNumber) ?? 0;
-        final build = raw >= 1000 ? raw % 1000 : raw;
-        _versionLine = 'Liva for Android v${pkg.version} ($build)';
+        _versionLine = 'Liva for Android v${pkg.version}';
         _buildLine = abi.isEmpty ? source : '$source $abi';
       });
     } catch (_) {}
@@ -130,12 +122,12 @@ class _SettingsViewState extends State<SettingsView>
         ChoiceOption(
           value: 'en',
           label: tr('lang_en'),
-          icon: Icons.translate_rounded,
+          icon: LivaIcons.language,
         ),
         ChoiceOption(
           value: 'fa',
           label: tr('lang_fa'),
-          icon: Icons.translate_rounded,
+          icon: LivaIcons.language,
         ),
       ],
     );
@@ -151,17 +143,17 @@ class _SettingsViewState extends State<SettingsView>
         ChoiceOption(
           value: ThemeMode.system,
           label: tr('theme_system'),
-          icon: Icons.smartphone_rounded,
+          icon: LivaIcons.smartphone,
         ),
         ChoiceOption(
           value: ThemeMode.light,
           label: tr('theme_light'),
-          icon: Icons.light_mode_outlined,
+          icon: LivaIcons.sun,
         ),
         ChoiceOption(
           value: ThemeMode.dark,
           label: tr('theme_dark'),
-          icon: Icons.dark_mode_outlined,
+          icon: LivaIcons.moon,
         ),
       ],
     );
@@ -174,18 +166,19 @@ class _SettingsViewState extends State<SettingsView>
     ThemeMode.dark => tr('theme_dark'),
   };
 
+  // ── Smart reminders ───────────────────────────────────────────────────
+
   // ── Notifications ─────────────────────────────────────────────────────
 
   Future<void> _testAlarm() async {
     HapticFeedback.selectionClick();
-    final service = NotificationService.instance;
-    final allowed = await service.requestPermissions();
+    final allowed = await Notifications.instance.requestPermissions();
     if (!allowed) {
       _snack(tr('notif_allow_hint'));
       return;
     }
     // Rings right away through the alarm channel (no dialog).
-    await service.showNow(title: 'Liva', body: tr('n_alarm'), alarm: true);
+    await Notifications.instance.testAlarm();
   }
 
   // ── Backup ────────────────────────────────────────────────────────────
@@ -248,22 +241,6 @@ class _SettingsViewState extends State<SettingsView>
     if (!opened) _snack(tr('no_email_app'));
   }
 
-  // ── Update ────────────────────────────────────────────────────────────
-
-  Future<void> _checkUpdate() async {
-    if (_checking) return;
-    setState(() => _checking = true);
-    final result = await UpdateService.check(_version);
-    if (!mounted) return;
-    setState(() => _checking = false);
-
-    _snack(switch (result.status) {
-      UpdateStatus.upToDate => tr('up_to_date'),
-      UpdateStatus.available => tr('update_available'),
-      UpdateStatus.failed => tr('update_failed'),
-    });
-  }
-
   // ── Build ─────────────────────────────────────────────────────────────
 
   @override
@@ -274,8 +251,8 @@ class _SettingsViewState extends State<SettingsView>
         final media = MediaQuery.of(context);
         final hp = media.size.width < 360 ? 14.0 : 18.0;
         final chevron = _settings.isFa
-            ? Icons.chevron_left_rounded
-            : Icons.chevron_right_rounded;
+            ? LivaIcons.chevronLeft
+            : LivaIcons.chevronRight;
 
         return Scaffold(
           backgroundColor: P.bg,
@@ -298,18 +275,19 @@ class _SettingsViewState extends State<SettingsView>
                             kNavBarSpace + media.viewPadding.bottom + 18,
                           ),
                           children: [
+                            SettingsLabel(tr('sec_account')),
                             SettingsGroup(
                               chevron: chevron,
                               rows: [
                                 // Shown but disabled for now.
                                 SettingsRow(
-                                  icon: Icons.person_outline_rounded,
+                                  icon: LivaIcons.profile,
                                   title: tr('account'),
                                   dimmed: true,
                                   onTap: () => _snack(tr('coming_soon')),
                                 ),
                                 SettingsRow(
-                                  icon: Icons.workspace_premium_outlined,
+                                  icon: LivaIcons.crown,
                                   title: tr('subscription'),
                                   dimmed: true,
                                   onTap: () => _snack(tr('coming_soon')),
@@ -317,11 +295,12 @@ class _SettingsViewState extends State<SettingsView>
                               ],
                             ),
                             const SettingsGap(),
+                            SettingsLabel(tr('sec_interface')),
                             SettingsGroup(
                               chevron: chevron,
                               rows: [
                                 SettingsRow(
-                                  icon: Icons.translate_rounded,
+                                  icon: LivaIcons.language,
                                   title: tr('language'),
                                   value: _settings.isFa
                                       ? tr('lang_fa')
@@ -329,10 +308,16 @@ class _SettingsViewState extends State<SettingsView>
                                   onTap: _pickLanguage,
                                 ),
                                 SettingsRow(
-                                  icon: Icons.contrast_rounded,
+                                  icon: LivaIcons.theme,
                                   title: tr('appearance'),
                                   value: _themeLabel,
                                   onTap: _pickTheme,
+                                ),
+                                SettingsRow(
+                                  icon: LivaIcons.sliders,
+                                  title: tr('animations'),
+                                  value: fxPresetLabel(_settings.fxPreset),
+                                  onTap: () => showAnimationsSheet(context),
                                 ),
                               ],
                             ),
@@ -342,7 +327,7 @@ class _SettingsViewState extends State<SettingsView>
                               chevron: chevron,
                               rows: [
                                 SettingsRow(
-                                  icon: Icons.notifications_active_outlined,
+                                  icon: LivaIcons.bellRing,
                                   title: tr('reminders'),
                                   subtitle:
                                       _settings.notificationsEnabled && !_osAllowed
@@ -361,7 +346,7 @@ class _SettingsViewState extends State<SettingsView>
                                   },
                                 ),
                                 SettingsRow(
-                                  icon: Icons.alarm_rounded,
+                                  icon: LivaIcons.alarm,
                                   title: tr('test_alarm'),
                                   subtitle: tr('test_alarm_sub'),
                                   onTap: _testAlarm,
@@ -374,13 +359,13 @@ class _SettingsViewState extends State<SettingsView>
                               chevron: chevron,
                               rows: [
                                 SettingsRow(
-                                  icon: Icons.upload_file_rounded,
+                                  icon: LivaIcons.uploadFile,
                                   title: tr('export_data'),
                                   subtitle: tr('export_data_sub'),
                                   onTap: _export,
                                 ),
                                 SettingsRow(
-                                  icon: Icons.download_rounded,
+                                  icon: LivaIcons.download,
                                   title: tr('import_data'),
                                   subtitle: tr('import_data_sub'),
                                   onTap: _import,
@@ -393,21 +378,7 @@ class _SettingsViewState extends State<SettingsView>
                               chevron: chevron,
                               rows: [
                                 SettingsRow(
-                                  icon: Icons.system_update_alt_rounded,
-                                  title: tr('check_update'),
-                                  trailing: _checking
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : null,
-                                  onTap: _checkUpdate,
-                                ),
-                                SettingsRow(
-                                  icon: Icons.feedback_outlined,
+                                  icon: LivaIcons.feedback,
                                   title: tr('feedback'),
                                   subtitle: tr('feedback_sub'),
                                   onTap: _sendFeedback,
@@ -426,6 +397,7 @@ class _SettingsViewState extends State<SettingsView>
                                   fontSize: 12,
                                   height: 1.5,
                                   fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                                 ),
                               ),
                             ),

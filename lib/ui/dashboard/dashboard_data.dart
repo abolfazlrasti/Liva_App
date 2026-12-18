@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../data/stores/money_store.dart' show Kind, MoneyStore, Tx;
 

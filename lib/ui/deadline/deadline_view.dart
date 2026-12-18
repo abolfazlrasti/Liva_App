@@ -1,6 +1,7 @@
+import '../../core/settings/fx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/navigation/page_actions.dart';
 import '../../core/utils/format.dart';
@@ -20,6 +21,7 @@ import '../../widgets/app_motion.dart';
 import '../../widgets/swipe_tile.dart';
 import '../../widgets/undo_snackbar.dart';
 import '../../core/settings/app_settings.dart';
+import '../../widgets/liva_icons.dart';
 
 
 // ---------------------------------------------------------------------------
@@ -53,7 +55,7 @@ class DeadlineView extends StatefulWidget {
 class _DeadlineViewState extends State<DeadlineView> {
   final DeadlineStore _store = DeadlineStore.instance;
 
-  DeadlineCategory? _filter; // null = all
+  String? _filter; // a category the user made; null = all
   bool _showCompleted = false;
   double _headerHeight = 150;
 
@@ -114,7 +116,7 @@ class _DeadlineViewState extends State<DeadlineView> {
     _store.toggleDone(d);
   }
 
-  int _countFor(List<Deadline> pending, DeadlineCategory? c) =>
+  int _countFor(List<Deadline> pending, String? c) =>
       pending.where((d) => c == null || d.category == c).length;
 
   // ---- build ---------------------------------------------------------------
@@ -125,6 +127,9 @@ class _DeadlineViewState extends State<DeadlineView> {
     final hp = media.size.width < 360 ? 12.0 : 18.0;
 
     final all = _store.items;
+    final myCategories = _store.categories;
+    // A filter whose last deadline was deleted or renamed falls back to All.
+    if (_filter != null && !myCategories.contains(_filter)) _filter = null;
     final pendingAll = all.where((d) => !d.done).toList();
     final filtered = _filter == null
         ? all
@@ -149,7 +154,9 @@ class _DeadlineViewState extends State<DeadlineView> {
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
                       hp,
-                      _headerHeight + kHeaderGap,
+                      // Chips sit right above the first section: a small gap
+                      // instead of the full page gap.
+                      _headerHeight + (myCategories.isNotEmpty ? 16 : kHeaderGap),
                       hp,
                       listBottom,
                     ),
@@ -186,7 +193,8 @@ class _DeadlineViewState extends State<DeadlineView> {
                                   Text(
                                     tr('deadline'),
                                     style: TextStyle(
-                                      fontFamily: AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
+                                      fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                                       fontSize: 28,
                                       fontWeight: FontWeight.bold,
                                       color: _primary,
@@ -210,21 +218,28 @@ class _DeadlineViewState extends State<DeadlineView> {
                         ),
                       ),
 
-                      // Category filter
-                      if (all.isNotEmpty)
+                      // Filter by the categories the user made (hidden until
+                      // the user has made at least one).
+                      if (myCategories.isNotEmpty)
                         Padding(
-                          padding: EdgeInsets.fromLTRB(hp, 16, hp, 0),
-                          child: Row(
-                            children: [
-                              _chipFor(null, tr('all'), pendingAll),
-                              for (final c in DeadlineCategory.values) ...[
-                                const SizedBox(width: 8),
-                                _chipFor(c, c.label, pendingAll),
+                          padding: const EdgeInsets.only(top: 16),
+                          child: SizedBox(
+                            height: 38,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              padding: EdgeInsets.symmetric(horizontal: hp),
+                              children: [
+                                _chipFor(null, tr('all'), pendingAll),
+                                for (final c in myCategories) ...[
+                                  const SizedBox(width: 8),
+                                  _chipFor(c, c, pendingAll),
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                     ],
                   ),
                 ),
@@ -236,9 +251,8 @@ class _DeadlineViewState extends State<DeadlineView> {
     );
   }
 
-  Widget _chipFor(DeadlineCategory? c, String label, List<Deadline> pending) {
-    return Expanded(
-      child: _FilterChip(
+  Widget _chipFor(String? c, String label, List<Deadline> pending) {
+    return _FilterChip(
         label: label,
         count: _countFor(pending, c),
         selected: _filter == c,
@@ -246,7 +260,6 @@ class _DeadlineViewState extends State<DeadlineView> {
           HapticFeedback.selectionClick();
           setState(() => _filter = c);
         },
-      ),
     );
   }
 
@@ -305,8 +318,8 @@ class _DeadlineViewState extends State<DeadlineView> {
           child: Column(
             children: [
               if (_filter == null && completed.isNotEmpty) ...[
-                Icon(
-                  Icons.check_circle_outline_rounded,
+                LivaIconView(
+                  LivaIcons.checkCircle,
                   color: P.text,
                   size: 32,
                 ),
@@ -315,7 +328,7 @@ class _DeadlineViewState extends State<DeadlineView> {
               Text(
                 _filter == null
                     ? tr('all_deadlines_done')
-                    : trp('none_in_dl_cat', {'c': _filter!.label}),
+                    : trp('none_in_dl_cat', {'c': _filter!}),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -342,7 +355,7 @@ class _DeadlineViewState extends State<DeadlineView> {
       );
       children.add(
         AnimatedSize(
-          duration: const Duration(milliseconds: 220),
+          duration: Fx.d(220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: _showCompleted
@@ -405,7 +418,7 @@ class _FilterChip extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: Fx.d(180),
         curve: Curves.easeOutCubic,
         height: 38,
         decoration: BoxDecoration(
@@ -416,7 +429,7 @@ class _FilterChip extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -434,6 +447,7 @@ class _FilterChip extends StatelessWidget {
                       '$count',
                       style: TextStyle(
                         fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: selected ? P.onAccent.withValues(alpha: 0.6) : _muted,
@@ -553,7 +567,7 @@ class _DeadlineCard extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(2),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
+                            duration: Fx.d(180),
                             width: 26,
                             height: 26,
                             decoration: BoxDecoration(
@@ -564,8 +578,8 @@ class _DeadlineCard extends StatelessWidget {
                                 width: 1.8,
                               ),
                             ),
-                            child: popCheck(done, Icon(
-                                    Icons.check_rounded,
+                            child: popCheck(done, LivaIconView(
+                                    LivaIcons.check,
                                     color: P.onAccent,
                                     size: 18,
                                   )),
@@ -587,10 +601,19 @@ class _DeadlineCard extends StatelessWidget {
                       ),
                       if (d.repeat != DeadlineRepeat.none) ...[
                         const SizedBox(width: 8),
-                        Icon(Icons.repeat_rounded, size: 17, color: _muted),
+                        LivaIconView(LivaIcons.repeat, size: 17, color: _muted),
                       ],
                       const SizedBox(width: 8),
-                      Icon(d.category.icon, size: 19, color: _muted),
+                      if (d.category.isNotEmpty)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 90),
+                          child: Text(
+                            d.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: _muted),
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -605,8 +628,8 @@ class _DeadlineCard extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.calendar_month_outlined,
+                        LivaIconView(
+                          LivaIcons.calendar,
                           size: 22,
                           color: urgent ? _red : _primary,
                         ),
@@ -670,8 +693,8 @@ class _CompletedHeader extends StatelessWidget {
             ),
             AnimatedRotation(
               turns: expanded ? 0 : -0.25,
-              duration: const Duration(milliseconds: 180),
-              child: Icon(Icons.expand_more_rounded, color: _secondary, size: 24),
+              duration: Fx.d(180),
+              child: LivaIconView(LivaIcons.chevronDown, color: _secondary, size: 24),
             ),
           ],
         ),
@@ -688,7 +711,7 @@ class _EmptyDeadline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EmptyState(
-    icon: Icons.hourglass_empty_rounded,
+    icon: LivaIcons.hourglass,
     title: tr('empty_deadline_title'),
     subtitle: tr('empty_deadline_sub'),
     actionLabel: tr('new_deadline'),
@@ -747,7 +770,7 @@ class DeadlineDetailView extends StatelessWidget {
           ),
           children: [
             DetailSummary(
-              icon: d.category.icon,
+              icon: LivaIcons.event,
               title: d.title,
               headline: d.done ? tr('completed') : daysText(days),
               urgent: urgent,
@@ -756,7 +779,7 @@ class DeadlineDetailView extends StatelessWidget {
             DetailSectionLabel(tr('deadline_info')),
             InfoGroup(
               items: [
-                InfoItem(tr('category'), d.category.label),
+                if (d.category.isNotEmpty) InfoItem(tr('category'), d.category),
                 InfoItem(tr('due_date'), fmtJalali(d.date)),
                 InfoItem(
                   tr('time'),

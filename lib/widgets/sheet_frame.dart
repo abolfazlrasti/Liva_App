@@ -6,6 +6,7 @@ import '../core/settings/app_settings.dart';
 import '../core/theme/palette.dart';
 import 'app_motion.dart';
 import 'glass_panel.dart';
+import 'liva_icons.dart';
 
 /// The one frame every "new / edit" form uses (New Activity, New deadline,
 /// New transaction, Add item): drag handle, a  Cancel | Title | ✓  header and
@@ -23,12 +24,17 @@ class SheetFrame extends StatefulWidget {
   /// Greys the ✓ button out while the form is not valid.
   final bool saveEnabled;
 
+  /// What Cancel does (default: close the sheet). A form that swaps its
+  /// content in place uses it to go back one step instead.
+  final VoidCallback? onCancel;
+
   const SheetFrame({
     super.key,
     required this.title,
     required this.onSave,
     required this.child,
     this.saveEnabled = true,
+    this.onCancel,
   });
 
   @override
@@ -126,7 +132,11 @@ class _SheetFrameState extends State<SheetFrame> {
                         child: TextButton(
                           onPressed: () {
                             FocusManager.instance.primaryFocus?.unfocus();
-                            Navigator.pop(context);
+                            if (widget.onCancel != null) {
+                              widget.onCancel!();
+                            } else {
+                              Navigator.pop(context);
+                            }
                           },
                           style: TextButton.styleFrom(
                             backgroundColor: Colors.transparent,
@@ -148,8 +158,8 @@ class _SheetFrameState extends State<SheetFrame> {
                         alignment: AlignmentDirectional.centerEnd,
                         child: IconButton(
                           onPressed: enabled ? widget.onSave : null,
-                          icon: Icon(
-                            Icons.check_rounded,
+                          icon: LivaIconView(
+                            LivaIcons.check,
                             color: enabled ? P.onAccent : P.textDim,
                             size: 21,
                           ),
@@ -253,8 +263,8 @@ class FormRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = radiusFor(first, last);
     final chevron = AppSettings.instance.isFa
-        ? Icons.chevron_left_rounded
-        : Icons.chevron_right_rounded;
+        ? LivaIcons.chevronLeft
+        : LivaIcons.chevronRight;
 
     return Padding(
       padding: EdgeInsets.only(bottom: last ? 0 : 2),
@@ -310,7 +320,7 @@ class FormRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                trailing ?? Icon(chevron, color: P.textSec, size: 22),
+                trailing ?? LivaIconView(chevron, color: P.textSec, size: 22),
               ],
             ),
           ),

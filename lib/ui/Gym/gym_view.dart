@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../routes/ios_sheet.dart';
 import 'page_view.dart';
+import '../../widgets/liva_icons.dart';
 
 class GymView extends StatelessWidget {
   static String routeName = '/Gym';
@@ -19,6 +20,7 @@ class GymView extends StatelessWidget {
             fontSize: 26,
             fontWeight: FontWeight.bold,
             fontFamily: 'inter',
+fontFamilyFallback: ['Vazirmatn'],
           ),
         ),
       ),
@@ -27,8 +29,8 @@ class GymView extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             TextButton.icon(
-              icon: const Icon(
-                Icons.add_circle_outline_rounded,
+              icon: const LivaIconView(
+                LivaIcons.plusCircle,
                 size: 22,
                 color: Colors.black87,
               ),
@@ -37,6 +39,7 @@ class GymView extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 18,
                   fontFamily: 'inter',
+fontFamilyFallback: ['Vazirmatn'],
                   color: Colors.black87,
                 ),
               ),
@@ -67,6 +70,7 @@ class GymView extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontFamily: 'inter',
+fontFamilyFallback: ['Vazirmatn'],
                 ),
               ),
             ),

@@ -4,8 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app.dart';
-import 'core/services/notification_service.dart';
-import 'core/services/reminder_scheduler.dart';
+import 'core/notifications/notifications.dart';
 import 'core/settings/app_settings.dart';
 import 'data/storage/app_storage.dart';
 import 'data/stores/daily_store.dart';
@@ -32,8 +31,6 @@ Future<void> main() async {
   // Notifications are not needed for the first frame, so they start after it
   // (faster cold start). The scheduler waits until they are ready.
   unawaited(
-    NotificationService.instance.init().then(
-      (_) => ReminderScheduler.instance.start(),
-    ),
+    Notifications.instance.init().then((_) => Notifications.instance.start()),
   );
 }

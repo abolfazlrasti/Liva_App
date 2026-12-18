@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/palette.dart';
 import 'glass_panel.dart' show radiusFor;
+import 'liva_icons.dart';
 
 /// Building blocks of grouped settings lists (rows, groups, labels).
 class SettingsRow {
-  final IconData icon;
+  final LivaIcon icon;
   final String title;
   final String? subtitle;
   final String? value;
@@ -57,7 +58,7 @@ class SettingsLabel extends StatelessWidget {
 /// Grouped rows: big radius outside, small radius between rows, 2px gaps.
 class SettingsGroup extends StatelessWidget {
   final List<SettingsRow> rows;
-  final IconData chevron;
+  final LivaIcon chevron;
 
   const SettingsGroup({super.key, required this.rows, required this.chevron});
 
@@ -81,7 +82,7 @@ class SettingsGroup extends StatelessWidget {
 
 class SettingsTile extends StatelessWidget {
   final SettingsRow row;
-  final IconData chevron;
+  final LivaIcon chevron;
   final BorderRadius radius;
 
   const SettingsTile({
@@ -107,7 +108,7 @@ class SettingsTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                Icon(row.icon, size: 22, color: P.textSec),
+                LivaIconView(row.icon, size: 22, color: P.textSec),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -148,7 +149,7 @@ class SettingsTile extends StatelessWidget {
                 ] else if (row.onTap != null && row.value != null ||
                     (row.onTap != null && row.subtitle == null)) ...[
                   const SizedBox(width: 4),
-                  Icon(chevron, size: 22, color: P.textDim),
+                  LivaIconView(chevron, size: 22, color: P.textDim),
                 ],
               ],
             ),

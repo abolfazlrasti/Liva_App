@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/settings/app_settings.dart';
@@ -10,6 +10,7 @@ import '../../data/stores/daily_store.dart';
 import '../../widgets/detail_parts.dart';
 import 'add_page.dart';
 import 'daily_actions.dart';
+import '../../widgets/liva_icons.dart';
 
 /// "Activity details": same layout as the deadline details page.
 class DailyDetailView extends StatelessWidget {
@@ -59,7 +60,7 @@ class DailyDetailView extends StatelessWidget {
           ),
           children: [
             DetailSummary(
-              icon: Icons.task_alt_rounded,
+              icon: LivaIcons.checkCircle,
               title: task.title,
               headline: task.done ? tr('completed') : null,
             ),

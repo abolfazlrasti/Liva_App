@@ -13,6 +13,7 @@ abstract final class AppStorage {
   /// Every key that belongs in a .liv backup.
   static const List<String> backupKeys = [
     'daily_tasks_v1',
+    'daily_collections_v1',
     'deadlines_v1',
     'wallet_v2',
     'shopping_v1',
@@ -22,6 +23,13 @@ abstract final class AppStorage {
       _prefs ??= await SharedPreferences.getInstance();
 
   static Future<void> init() async => _instance();
+
+  /// Refreshes the SharedPreferences cache after a notification action may
+  /// have written from Android's background Flutter isolate.
+  static Future<void> reload() async {
+    final prefs = await _instance();
+    await prefs.reload();
+  }
 
   static Future<String?> read(String key) async =>
       (await _instance()).getString(key);

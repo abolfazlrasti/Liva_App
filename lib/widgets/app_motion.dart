@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/settings/app_settings.dart';
+import '../core/settings/fx.dart';
 
 /// Small shared animations. Everything is short (≤ 320 ms), uses a single
 /// controller and avoids heavy effects, so the app stays light.
@@ -11,8 +12,9 @@ import '../core/settings/app_settings.dart';
 class SlideFadeRoute<T> extends PageRouteBuilder<T> {
   SlideFadeRoute({required WidgetBuilder builder})
     : super(
-        transitionDuration: const Duration(milliseconds: 320),
-        reverseTransitionDuration: const Duration(milliseconds: 260),
+        transitionDuration: Duration(milliseconds: Fx.transitions ? 320 : 200),
+        reverseTransitionDuration:
+            Duration(milliseconds: Fx.transitions ? 260 : 170),
         pageBuilder: (context, _, _) => builder(context),
         transitionsBuilder: (context, animation, secondary, child) {
           final dx = AppSettings.instance.isFa ? -1.0 : 1.0;
@@ -61,8 +63,8 @@ class _PressScaleState extends State<PressScale> {
       onPointerUp: (_) => _set(false),
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
-        scale: _down ? widget.scale : 1,
-        duration: Duration(milliseconds: _down ? 90 : 220),
+        scale: _down && Fx.micro ? widget.scale : 1,
+        duration: Fx.d(_down ? 90 : 220),
         curve: Curves.easeOutCubic,
         child: widget.child,
       ),
@@ -87,12 +89,16 @@ class FadeSlideIn extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: duration,
+      // Light mode: a plain short fade, no slide.
+      duration: Fx.micro ? duration : const Duration(milliseconds: 160),
       curve: Curves.easeOutCubic,
       child: child,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * dy), child: child),
+        child: Transform.translate(
+          offset: Offset(0, Fx.micro ? (1 - t) * dy : 0),
+          child: child,
+        ),
       ),
     );
   }
@@ -101,7 +107,7 @@ class FadeSlideIn extends StatelessWidget {
 /// Check mark that pops in / out inside a checkbox.
 Widget popCheck(bool show, Widget icon) {
   return AnimatedSwitcher(
-    duration: const Duration(milliseconds: 170),
+    duration: Fx.d(170),
     switchInCurve: Curves.easeOutBack,
     switchOutCurve: Curves.easeIn,
     transitionBuilder: (child, animation) =>

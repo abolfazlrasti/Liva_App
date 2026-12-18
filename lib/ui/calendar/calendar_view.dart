@@ -1,15 +1,15 @@
+import '../../core/settings/fx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:hijri/hijri_calendar.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../widgets/blur_header.dart';
-import '../../widgets/collapsible_header.dart';
 import '../../core/theme/palette.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/settings/app_settings.dart';
-import '../../core/utils/format.dart' show jMonth, jWeekday, weekdayLetter, faDigits;
+import '../../core/utils/format.dart' show jMonth, jMonthName, jWeekday, weekdayLetter, faDigits;
 import 'occasion_names.dart';
+import '../../widgets/liva_icons.dart';
 
 /// ─────────────────────────────────────────────────────────────
 ///  Occasions data
@@ -26,20 +26,12 @@ class Occasion {
 class OccasionData {
   OccasionData._();
 
-  /// تاریخ قمری در ایران بر اساس رؤیت هلال تعیین می‌شود و ممکن است با
-  /// محاسبه‌ی پکیج hijri یک روز اختلاف داشته باشد.
-  /// اگر اختلاف داشت این عدد را 1 یا -1 کن.
-  static const int hijriOffsetDays = 0;
+  /// Manual Hijri correction in days (0 = official Iranian calendar).
+  /// An actual moon-sighting announcement can still differ by a day.
+  static const int hijriOffsetDays = LivaCalendar.defaultHijriOffsetDays;
 
-  static HijriCalendar hijriOf(DateTime gregorian) {
-    return HijriCalendar.fromDate(
-      DateTime(
-        gregorian.year,
-        gregorian.month,
-        gregorian.day + hijriOffsetDays,
-      ),
-    );
-  }
+  static HijriCalendar hijriOf(DateTime gregorian) =>
+      LivaCalendar.toHijri(gregorian, offsetDays: hijriOffsetDays);
 
   // کلیدها: ماه * 100 + روز
   // ── تعطیلات رسمی شمسی
@@ -105,11 +97,15 @@ class OccasionData {
   // ── روزهای جهانی (میلادی)
   static const Map<int, List<String>> _internationalDays = {
     101: ['آغاز سال نو میلادی'],
+    104: ['روز جهانی خط بریل'],
     124: ['روز جهانی آموزش'],
     127: ['روز جهانی یادبود قربانیان هولوکاست'],
     204: ['روز جهانی سرطان'],
     211: ['روز جهانی زنان و دختران در علم'],
+    213: ['روز جهانی رادیو'],
+    220: ['روز جهانی عدالت اجتماعی'],
     221: ['روز جهانی زبان مادری'],
+    303: ['روز جهانی حیات وحش'],
     308: ['روز جهانی زن'],
     320: ['روز جهانی شادی'],
     321: ['روز جهانی نوروز', 'روز جهانی شعر'],
@@ -123,16 +119,26 @@ class OccasionData {
     501: ['روز جهانی کارگر'],
     503: ['روز جهانی آزادی مطبوعات'],
     515: ['روز جهانی خانواده'],
+    517: ['روز جهانی ارتباطات و جامعه اطلاعاتی'],
     518: ['روز جهانی موزه'],
+    520: ['روز جهانی زنبور عسل'],
+    521: ['روز جهانی تنوع فرهنگی'],
+    522: ['روز جهانی تنوع زیستی'],
     531: ['روز جهانی بدون دخانیات'],
     605: ['روز جهانی محیط زیست'],
     608: ['روز جهانی اقیانوس‌ها'],
+    612: ['روز جهانی مبارزه با کار کودکان'],
     614: ['روز جهانی اهدای خون'],
     620: ['روز جهانی پناهنده'],
+    621: ['روز جهانی یوگا'],
+    626: ['روز جهانی مبارزه با سوءمصرف مواد مخدر'],
     711: ['روز جهانی جمعیت'],
+    718: ['روز جهانی نلسون ماندلا'],
+    809: ['روز جهانی مردمان بومی'],
     812: ['روز جهانی جوانان'],
     819: ['روز جهانی کمک‌های بشردوستانه'],
     908: ['روز جهانی سوادآموزی'],
+    915: ['روز جهانی دموکراسی'],
     921: ['روز جهانی صلح'],
     927: ['روز جهانی گردشگری'],
     929: ['روز جهانی قلب'],
@@ -216,8 +222,8 @@ class CalendarView extends StatefulWidget {
 }
 
 class _CalendarViewState extends State<CalendarView> {
-  // Light mode: grey page so the white boxes stand out.
-  static Color get backgroundColor => P.light ? P.bg : P.bgDeep;
+  // Same page colour as the Money page (and the rest of the app).
+  static Color get backgroundColor => P.bg;
   static Color get cardColor => P.surface;
   static Color get selectedColor => P.raised;
   static Color get primaryTextColor => P.text;
@@ -230,8 +236,6 @@ class _CalendarViewState extends State<CalendarView> {
   /// فضای خالی انتهای صفحه برای اینکه محتوا زیر نوار ناوبری نره.
   /// اگه ارتفاع نوار پایین اپت فرق داره این عدد رو تغییر بده.
   static const double bottomNavSpace = 110;
-
-  static const List<String> weekdays = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
 
   static const List<String> gregorianMonths = [
     'January',
@@ -246,21 +250,6 @@ class _CalendarViewState extends State<CalendarView> {
     'October',
     'November',
     'December',
-  ];
-
-  static const List<String> jalaliMonthsEn = [
-    'Farvardin',
-    'Ordibehesht',
-    'Khordad',
-    'Tir',
-    'Mordad',
-    'Shahrivar',
-    'Mehr',
-    'Aban',
-    'Azar',
-    'Dey',
-    'Bahman',
-    'Esfand',
   ];
 
   late final Jalali today;
@@ -352,12 +341,14 @@ class _CalendarViewState extends State<CalendarView> {
 
     final topInset = MediaQuery.paddingOf(context).top;
 
-    return HeaderCollapse(child: Scaffold(
+    // The top bar stays put (like Telegram / iOS); content that scrolls under
+    // it is blurred by [BlurHeader].
+    return Scaffold(
       backgroundColor: backgroundColor,
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
-        child: CollapsibleHeader(child: BlurHeader(child: AppBar(
+        child: BlurHeader(child: AppBar(
         backgroundColor: Colors.transparent,
         toolbarHeight: 56,
         elevation: 0,
@@ -368,14 +359,14 @@ class _CalendarViewState extends State<CalendarView> {
             IconButton(
               tooltip: 'Today',
               onPressed: goToToday,
-              icon: Icon(
-                Icons.refresh_rounded,
+              icon: LivaIconView(
+                LivaIcons.refresh,
                 size: 26,
                 color: primaryTextColor,
               ),
             ),
         ],
-      ))),
+      )),
       ),
       body: SafeArea(
         top: false,
@@ -383,7 +374,7 @@ class _CalendarViewState extends State<CalendarView> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          padding: EdgeInsets.fromLTRB(16, 8 + topInset + 56, 16, 24 + bottomNavSpace),
+          padding: EdgeInsets.fromLTRB(16, 30 + topInset + 56, 16, 24 + bottomNavSpace),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -397,7 +388,8 @@ class _CalendarViewState extends State<CalendarView> {
                         child: Text(
                           weekdayLetter(i + 1),
                           style: TextStyle(
-                            fontFamily: 'Vazirmatn',
+                            fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: i == 6 ? holidayColor : secondaryTextColor,
@@ -414,7 +406,10 @@ class _CalendarViewState extends State<CalendarView> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onHorizontalDragEnd: (details) {
-                  final velocity = details.primaryVelocity ?? 0;
+                  // Same as a book: in Persian (right-to-left) the next month
+                  // lies to the LEFT, so the gesture is mirrored.
+                  final velocity = (details.primaryVelocity ?? 0) *
+                      (AppSettings.instance.isFa ? -1 : 1);
                   if (velocity < -250) {
                     changeMonth(1);
                   } else if (velocity > 250) {
@@ -422,11 +417,11 @@ class _CalendarViewState extends State<CalendarView> {
                   }
                 },
                 child: AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
+                  duration: Fx.d(220),
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.topCenter,
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
+                    duration: Fx.d(220),
                     layoutBuilder: (current, previous) {
                       return Stack(
                         alignment: Alignment.topCenter,
@@ -435,7 +430,8 @@ class _CalendarViewState extends State<CalendarView> {
                     },
                     transitionBuilder: (child, animation) {
                       final isIncoming = child.key == gridKey;
-                      final dx = (isIncoming ? 0.08 : -0.08) * slideDirection;
+                      final dx = (isIncoming ? 0.08 : -0.08) *
+                          slideDirection * (AppSettings.instance.isFa ? -1 : 1);
                       return FadeTransition(
                         opacity: animation,
                         child: SlideTransition(
@@ -461,7 +457,7 @@ class _CalendarViewState extends State<CalendarView> {
                     day: faDigits('${selectedDate.day}'),
                     month: jMonth(selectedDate),
                     year: faDigits('${selectedDate.year}'),
-                    fontFamily: 'Vazirmatn',
+                    fontFamily: 'inter',
                   ),
                   const SizedBox(width: 14),
                   _DateCard(
@@ -475,7 +471,7 @@ class _CalendarViewState extends State<CalendarView> {
                     day: faDigits('${hijriDate.hDay}'),
                     month: hijriDate.getLongMonthName(),
                     year: faDigits('${hijriDate.hYear}'),
-                    fontFamily: 'Vazirmatn',
+                    fontFamily: 'inter',
                   ),
                 ],
               ),
@@ -491,7 +487,7 @@ class _CalendarViewState extends State<CalendarView> {
           ),
         ),
       ),
-    ));
+    );
   }
 
   /// "Calendar" در ماه جاری؛ در ماه‌های دیگه اسم ماه به انگلیسی.
@@ -511,6 +507,7 @@ class _CalendarViewState extends State<CalendarView> {
               fontSize: 26,
               fontWeight: FontWeight.bold,
               fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
               color: primaryTextColor,
             ),
           )
@@ -519,20 +516,22 @@ class _CalendarViewState extends State<CalendarView> {
             TextSpan(
               children: [
                 TextSpan(
-                  text: jalaliMonthsEn[displayedMonth.month - 1],
+                  text: jMonthName(displayedMonth.month),
                   style: TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                     color: primaryTextColor,
                   ),
                 ),
                 TextSpan(
-                  text: '  ${displayedMonth.year}',
+                  text: '  ${faDigits('${displayedMonth.year}')}',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
                     fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                     color: secondaryTextColor,
                   ),
                 ),
@@ -542,18 +541,21 @@ class _CalendarViewState extends State<CalendarView> {
 
     return ClipRect(
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 260),
+        duration: Fx.d(260),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
         layoutBuilder: (current, previous) {
           return Stack(
-            alignment: Alignment.centerLeft,
+            // Start edge: right in Persian, left in English (same as the
+            // "تقویم" title and every other page header).
+            alignment: AlignmentDirectional.centerStart,
             children: [...previous, ?current],
           );
         },
         transitionBuilder: (child, animation) {
           final isIncoming = child.key == titleKey;
-          final dx = (isIncoming ? 0.6 : -0.6) * slideDirection;
+          final dx = (isIncoming ? 0.6 : -0.6) *
+              slideDirection * (AppSettings.instance.isFa ? -1 : 1);
           return FadeTransition(
             opacity: animation,
             child: SlideTransition(
@@ -614,7 +616,7 @@ class _CalendarViewState extends State<CalendarView> {
       behavior: HitTestBehavior.opaque,
       onTap: () => selectDate(date),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+        duration: Fx.d(160),
         decoration: BoxDecoration(
           color: tileColor,
           borderRadius: BorderRadius.circular(14),
@@ -634,6 +636,7 @@ class _CalendarViewState extends State<CalendarView> {
               '${date.day}',
               style: TextStyle(
                 fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 17,
                 fontWeight: isToday || isSelected
                     ? FontWeight.bold
@@ -695,6 +698,7 @@ class _DateCard extends StatelessWidget {
             day,
             style: TextStyle(
               fontFamily: fontFamily,
+fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 30,
               fontWeight: FontWeight.bold,
               color: P.text,
@@ -708,6 +712,7 @@ class _DateCard extends StatelessWidget {
               maxLines: 1,
               style: TextStyle(
                 fontFamily: fontFamily,
+fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 13,
                 color: P.text,
               ),
@@ -718,6 +723,7 @@ class _DateCard extends StatelessWidget {
             year,
             style: TextStyle(
               fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 11,
               color: P.textSec,
             ),
@@ -775,7 +781,7 @@ class _OccasionsCard extends StatelessWidget {
       child: Directionality(
         textDirection: AppSettings.instance.direction,
         child: AnimatedSize(
-          duration: const Duration(milliseconds: 200),
+          duration: Fx.d(200),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: Column(
@@ -795,7 +801,8 @@ class _OccasionsCard extends StatelessWidget {
                   Text(
                     dateLabel,
                     style: TextStyle(
-                      fontFamily: 'Vazirmatn',
+                      fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                       fontSize: 12,
                       color: secondaryTextColor,
                     ),
@@ -833,7 +840,8 @@ class _OccasionsCard extends StatelessWidget {
                           child: Text(
                             occasionText(occasion.title),
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                               fontSize: 14,
                               height: 1.5,
                               color: P.text,
@@ -854,7 +862,8 @@ class _OccasionsCard extends StatelessWidget {
                           child: Text(
                             labelOf(occasion.type),
                             style: TextStyle(
-                              fontFamily: 'Vazirmatn',
+                              fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: colorOf(occasion.type),

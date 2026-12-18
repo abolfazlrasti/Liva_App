@@ -1,8 +1,10 @@
+import '../../widgets/glass_panel.dart' show FxBackdrop;
 import 'dart:convert';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import '../../widgets/liva_icons.dart';
 
 abstract final class _C {
   static const glassTop = Color(0x99262628);
@@ -272,6 +274,7 @@ class _GymPageViewState extends State<GymPageView> {
         color: _C.text,
         fontSize: 15,
         fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
       ),
       decoration: InputDecoration(
         hintText: 'Search',
@@ -279,13 +282,14 @@ class _GymPageViewState extends State<GymPageView> {
           color: _C.textSec,
           fontSize: 15,
           fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
         ),
         filled: true,
         fillColor: _C.searchFill,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 15),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
+        prefixIcon: const LivaIconView(
+          LivaIcons.search,
           color: _C.textSec,
           size: 20,
         ),
@@ -297,7 +301,7 @@ class _GymPageViewState extends State<GymPageView> {
             ? null
             : IconButton(
                 onPressed: _clearSearch,
-                icon: const Icon(Icons.close_rounded, size: 18),
+                icon: const LivaIconView(LivaIcons.close, size: 18),
                 color: _C.textSec,
                 visualDensity: VisualDensity.compact,
               ),
@@ -344,6 +348,7 @@ class _GymPageViewState extends State<GymPageView> {
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
                 fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
               ),
             ),
           ),
@@ -356,7 +361,7 @@ class _GymPageViewState extends State<GymPageView> {
   // ───────────────────────── List ─────────────────────────
 
   Widget _message({
-    required IconData icon,
+    required LivaIcon icon,
     required String title,
     String? subtitle,
     Widget? action,
@@ -367,7 +372,7 @@ class _GymPageViewState extends State<GymPageView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: _C.textDim),
+            LivaIconView(icon, size: 36, color: _C.textDim),
             const SizedBox(height: 12),
             Text(
               title,
@@ -376,6 +381,7 @@ class _GymPageViewState extends State<GymPageView> {
                 color: _C.textSec,
                 fontSize: 15,
                 fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
               ),
             ),
             if (subtitle != null) ...[
@@ -387,6 +393,7 @@ class _GymPageViewState extends State<GymPageView> {
                   color: _C.textDim,
                   fontSize: 13,
                   fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
                 ),
               ),
             ],
@@ -398,8 +405,8 @@ class _GymPageViewState extends State<GymPageView> {
   }
 
   Widget _exerciseImage(_Exercise ex) {
-    const fallback = Icon(
-      Icons.fitness_center_rounded,
+    const fallback = LivaIconView(
+      LivaIcons.gym,
       color: _C.textSec,
       size: 20,
     );
@@ -479,6 +486,7 @@ class _GymPageViewState extends State<GymPageView> {
                           height: 1.25,
                           fontWeight: FontWeight.w500,
                           fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
                         ),
                       ),
                       if (ex.subtitle.isNotEmpty) ...[
@@ -492,6 +500,7 @@ class _GymPageViewState extends State<GymPageView> {
                             fontSize: 12.5,
                             height: 1.25,
                             fontFamily: _C.fontFamily,
+fontFamilyFallback: ['Vazirmatn'],
                           ),
                         ),
                       ],
@@ -499,7 +508,7 @@ class _GymPageViewState extends State<GymPageView> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(Icons.add_rounded, color: _C.textDim, size: 20),
+                const LivaIconView(LivaIcons.add, color: _C.textDim, size: 20),
               ],
             ),
           ),
@@ -516,7 +525,7 @@ class _GymPageViewState extends State<GymPageView> {
       bodySliver = SliverFillRemaining(
         hasScrollBody: false,
         child: _message(
-          icon: Icons.fitness_center_rounded,
+          icon: LivaIcons.gym,
           title: 'Loading exercises',
           action: const SizedBox(
             width: 22,
@@ -532,7 +541,7 @@ class _GymPageViewState extends State<GymPageView> {
       bodySliver = SliverFillRemaining(
         hasScrollBody: false,
         child: _message(
-          icon: Icons.error_outline_rounded,
+          icon: LivaIcons.errorCircle,
           title: _error!,
           subtitle: 'Check the asset path and JSON file.',
           action: TextButton(
@@ -547,8 +556,8 @@ class _GymPageViewState extends State<GymPageView> {
         hasScrollBody: false,
         child: _message(
           icon: hasQuery
-              ? Icons.search_off_rounded
-              : Icons.fitness_center_rounded,
+              ? LivaIcons.searchOff
+              : LivaIcons.gym,
           title: hasQuery ? 'No exercises found' : 'No exercises available',
           subtitle: hasQuery
               ? 'Try a different name, muscle or equipment.'
@@ -595,7 +604,7 @@ class _GymPageViewState extends State<GymPageView> {
           children: [
             // پس‌زمینه‌ی شیشه‌ای (فقط همین بخش بلر دارد)
             Positioned.fill(
-              child: BackdropFilter(
+              child: FxBackdrop(
                 filter: _filter,
                 child: const DecoratedBox(
                   decoration: BoxDecoration(

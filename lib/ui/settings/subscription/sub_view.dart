@@ -1,3 +1,4 @@
+import '../../../widgets/glass_panel.dart' show FxBackdrop;
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +40,7 @@ class _SubViewState extends State<SubView> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: BackdropFilter(
+            child: FxBackdrop(
               filter: _filter,
               child: DecoratedBox(
                 decoration: BoxDecoration(

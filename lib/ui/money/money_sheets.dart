@@ -1,3 +1,4 @@
+import '../../core/settings/fx.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../core/theme/palette.dart';
 import '../../data/stores/money_store.dart';
 import '../../widgets/sheet_frame.dart';
 import 'money_widgets.dart';
+import '../../widgets/liva_icons.dart';
 
 /// New / edit transaction. Opens like every other form (iOS style sheet).
 /// If [edit] is given the form is filled with its values.
@@ -56,6 +58,7 @@ class _AddSheetState extends State<_AddSheet> {
       ? categories[_kind]!.first.key
       : catOf(_kind, widget.edit!.category).key;
   String? _error;
+  bool _catOpen = false;
 
   bool get _editing => widget.edit != null;
 
@@ -91,6 +94,7 @@ class _AddSheetState extends State<_AddSheet> {
   @override
   Widget build(BuildContext context) {
     final amount = parseAmount(_amount.text) ?? 0;
+    final tint = _kind.color;
 
     return SheetFrame(
       title: _editing ? tr('edit_transaction') : tr('new_transaction'),
@@ -108,47 +112,60 @@ class _AddSheetState extends State<_AddSheet> {
               setState(() {
                 _kind = _kinds[i];
                 _category = categories[_kind]!.first.key;
+                _catOpen = false;
               });
             },
           ),
-          const SizedBox(height: 22),
-          TextField(
-            controller: _amount,
-            textAlign: TextAlign.center,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            cursorColor: P.text,
-            style: t(34, w: FontWeight.w700),
-            onChanged: (_) => setState(() => _error = null),
-            decoration: InputDecoration(
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              filled: false,
-              hintText: numText(0),
-              hintStyle: t(34, w: FontWeight.w700, color: P.textDim),
+          const SizedBox(height: 16),
+
+          // The amount sits on its own tinted panel (colour follows the type:
+          // expense / income / saving) so it stands out from the background.
+          AnimatedContainer(
+            duration: Fx.d(200),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: P.light ? 0.12 : 0.14),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: tint.withValues(alpha: 0.28)),
+            ),
+            child: Column(
+              children: [
+                TextField(
+                  controller: _amount,
+                  textAlign: TextAlign.center,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  cursorColor: P.text,
+                  style: t(34, w: FontWeight.w700),
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    hintText: numText(0),
+                    hintStyle: t(34, w: FontWeight.w700, color: P.textDim),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _error ??
+                      (amount > 0 ? toman(amount) : tr('amount_in_toman')),
+                  textAlign: TextAlign.center,
+                  style: t(12, color: _error == null ? C.muted : P.red),
+                ),
+              ],
             ),
           ),
-          Text(
-            amount > 0 ? toman(amount) : tr('amount_in_toman'),
-            textAlign: TextAlign.center,
-            style: t(12, color: C.muted),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: t(12, color: P.red),
-              ),
-            ),
-          const SizedBox(height: 22),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [for (final c in categories[_kind]!) _chip(c)],
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
+
+          _categoryBox(),
+          const SizedBox(height: 12),
+
           TextField(
             controller: _title,
             cursorColor: P.text,
@@ -161,25 +178,98 @@ class _AddSheetState extends State<_AddSheet> {
     );
   }
 
+  /// "What was it for?" – one closed row that slides open to show the
+  /// categories, so the form stays short and calm.
+  Widget _categoryBox() {
+    final current = catOf(_kind, _category);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: P.field,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => _catOpen = !_catOpen);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+              child: Row(
+                children: [
+                  LivaIconView(current.icon, size: 19, color: _kind.color),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      _catOpen ? tr('tx_category_pick') : current.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: t(15, w: FontWeight.w500),
+                    ),
+                  ),
+                  if (!_catOpen)
+                    Text(tr('category'), style: t(12.5, color: C.muted)),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: _catOpen ? 0.5 : 0,
+                    duration: Fx.d(200),
+                    child: LivaIconView(
+                      LivaIcons.chevronDown,
+                      size: 22,
+                      color: C.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: Fx.d(220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _catOpen
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [for (final c in categories[_kind]!) _chip(c)],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _chip(Cat c) {
     final selected = c.key == _category;
     return GestureDetector(
       onTap: () {
         HapticFeedback.selectionClick();
-        FocusManager.instance.primaryFocus?.unfocus();
-        setState(() => _category = c.key);
+        setState(() {
+          _category = c.key;
+          _catOpen = false;
+        });
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: Fx.d(150),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? P.text : P.field,
+          color: selected ? P.text : P.fieldSel,
           borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(c.icon, size: 16, color: selected ? P.onAccent : C.muted),
+            LivaIconView(c.icon, size: 16, color: selected ? P.onAccent : C.muted),
             const SizedBox(width: 6),
             Text(
               c.label,

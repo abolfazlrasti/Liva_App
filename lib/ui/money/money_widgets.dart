@@ -1,9 +1,11 @@
+import '../../core/settings/fx.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/stores/money_store.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
+import '../../widgets/liva_icons.dart';
 
 /// ───────────── رنگ‌ها و متن ─────────────
 class C {
@@ -22,7 +24,8 @@ class C {
 
 TextStyle t(double size, {FontWeight w = FontWeight.w400, Color? color}) =>
     TextStyle(
-      fontFamily: AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
+      fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
       fontSize: size,
       fontWeight: w,
       color: color ?? C.text,
@@ -61,7 +64,7 @@ extension KindX on Kind {
 
 class Cat {
   final String key;
-  final IconData icon;
+  final LivaIcon icon;
   const Cat(this.key, this.icon);
 
   /// Name in the current app language.
@@ -70,32 +73,32 @@ class Cat {
 
 const categories = <Kind, List<Cat>>{
   Kind.income: [
-    Cat('Salary', Icons.work_outline_rounded),
-    Cat('Freelance', Icons.laptop_rounded),
-    Cat('Business', Icons.store_outlined),
-    Cat('Investment profit', Icons.trending_up_rounded),
-    Cat('Gift', Icons.card_giftcard_rounded),
-    Cat('Other', Icons.more_horiz_rounded),
+    Cat('Salary', LivaIcons.briefcase),
+    Cat('Freelance', LivaIcons.laptop),
+    Cat('Business', LivaIcons.store),
+    Cat('Investment profit', LivaIcons.trendUp),
+    Cat('Gift', LivaIcons.gift),
+    Cat('Other', LivaIcons.more),
   ],
   Kind.expense: [
-    Cat('Rent', Icons.home_outlined),
-    Cat('Groceries', Icons.shopping_basket_outlined),
-    Cat('Transport', Icons.directions_car_outlined),
-    Cat('Bills', Icons.receipt_long_outlined),
-    Cat('Health', Icons.favorite_border_rounded),
-    Cat('Installment', Icons.event_repeat_rounded),
-    Cat('Education', Icons.school_outlined),
-    Cat('Shopping', Icons.shopping_bag_outlined),
-    Cat('Eating out', Icons.restaurant_outlined),
-    Cat('Entertainment', Icons.movie_outlined),
-    Cat('Subscriptions', Icons.subscriptions_outlined),
-    Cat('Other', Icons.more_horiz_rounded),
+    Cat('Rent', LivaIcons.home),
+    Cat('Groceries', LivaIcons.basket),
+    Cat('Transport', LivaIcons.car),
+    Cat('Bills', LivaIcons.receipt),
+    Cat('Health', LivaIcons.health),
+    Cat('Installment', LivaIcons.calendarRepeat),
+    Cat('Education', LivaIcons.school),
+    Cat('Shopping', LivaIcons.bag),
+    Cat('Eating out', LivaIcons.food),
+    Cat('Entertainment', LivaIcons.movie),
+    Cat('Subscriptions', LivaIcons.subscriptions),
+    Cat('Other', LivaIcons.more),
   ],
   Kind.saving: [
-    Cat('Investment', Icons.trending_up_rounded),
-    Cat('Emergency fund', Icons.shield_outlined),
-    Cat('General savings', Icons.savings_outlined),
-    Cat('Goal', Icons.flag_outlined),
+    Cat('Investment', LivaIcons.trendUp),
+    Cat('Emergency fund', LivaIcons.shield),
+    Cat('General savings', LivaIcons.savings),
+    Cat('Goal', LivaIcons.flag),
   ],
 };
 
@@ -134,6 +137,10 @@ class Segmented extends StatelessWidget {
   final List<Color>? dots; // نقطهٔ رنگی کوچک کنار برچسب (اختیاری)
   final Color? idle;
 
+  /// Fill / text colour of the selected pill (white by default).
+  final Color? selected;
+  final Color? selectedText;
+
   const Segmented({
     super.key,
     required this.labels,
@@ -141,6 +148,8 @@ class Segmented extends StatelessWidget {
     required this.onChanged,
     this.dots,
     this.idle,
+    this.selected,
+    this.selectedText,
   });
 
   @override
@@ -154,11 +163,11 @@ class Segmented extends StatelessWidget {
               behavior: HitTestBehavior.opaque,
               onTap: () => onChanged(i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+                duration: Fx.d(180),
                 curve: Curves.easeOutCubic,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: i == index ? P.text : (idle ?? C.surface),
+                  color: i == index ? (selected ?? P.text) : (idle ?? C.surface),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Center(
@@ -175,7 +184,7 @@ class Segmented extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                         ],
-                        Text(labels[i], style: t(12.5, w: FontWeight.w600, color: i == index ? P.onAccent : C.text)),
+                        Text(labels[i], style: t(12.5, w: FontWeight.w600, color: i == index ? (selectedText ?? P.onAccent) : C.text)),
                       ],
                     ),
                   ),

@@ -1,6 +1,7 @@
+import '../../core/settings/fx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/utils/layout.dart';
 import '../../data/stores/daily_store.dart';
@@ -13,10 +14,12 @@ import '../../core/theme/palette.dart';
 import '../../core/l10n/strings.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/app_motion.dart';
+import '../../widgets/glass_panel.dart' show radiusFor;
 import '../../widgets/swipe_tile.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/utils/format.dart';
 import 'daily_actions.dart';
+import '../../widgets/liva_icons.dart';
 
 
 Color get _background => P.bg;
@@ -28,18 +31,6 @@ const _red = Color(0xFFFF7777);
 
 
 
-
-enum _Filter {
-  all(null),
-  high(DailyPriority.high),
-  medium(DailyPriority.medium),
-  normal(DailyPriority.normal);
-
-  final DailyPriority? priority;
-  const _Filter(this.priority);
-
-  String get label => priority == null ? tr('all') : priority!.label;
-}
 
 class DailyView extends StatefulWidget {
   static const String routeName = '/Daily';
@@ -62,7 +53,6 @@ class _DailyViewState extends State<DailyView> {
   late Jalali _selectedDate;
   late Jalali _displayedMonth;
 
-  int _slideDir = 1;
   int _pendingShift = 0;
   double _tileWidth = 43;
   double _stripPadding = 18;
@@ -72,7 +62,9 @@ class _DailyViewState extends State<DailyView> {
   final ScrollController _stripController = ScrollController();
 
   bool _showCompleted = false;
-  _Filter _filter = _Filter.all;
+
+  /// Collections whose activities are currently shown (collapsed by default).
+  final Set<String> _openCollections = <String>{};
 
 
   String _dateKey(Jalali d) => '${d.year}/${d.month}/${d.day}';
@@ -84,8 +76,6 @@ class _DailyViewState extends State<DailyView> {
   List<DailyTask> _tasksFor(Jalali date) => _store.tasksFor(date);
 
   List<DailyTask> get _tasks => _tasksFor(_selectedDate);
-
-  bool _hasPending(Jalali date) => _store.hasPending(date);
 
   List<Jalali> get _monthDays {
     return List.generate(
@@ -142,9 +132,6 @@ class _DailyViewState extends State<DailyView> {
     final monthChanged = !_sameMonth(target, _displayedMonth);
 
     setState(() {
-      if (monthChanged) {
-        _slideDir = _monthIndex(target) > _monthIndex(_displayedMonth) ? 1 : -1;
-      }
       _selectedDate = date;
       _displayedMonth = target;
     });
@@ -163,7 +150,6 @@ class _DailyViewState extends State<DailyView> {
     HapticFeedback.selectionClick();
     final target = Jalali(_today.year, _today.month, 1);
     setState(() {
-      _slideDir = _monthIndex(target) > _monthIndex(_displayedMonth) ? 1 : -1;
       _displayedMonth = target;
       _selectedDate = _today;
     });
@@ -193,7 +179,7 @@ class _DailyViewState extends State<DailyView> {
     if (animate) {
       _stripController.animateTo(
         target,
-        duration: const Duration(milliseconds: 280),
+        duration: Fx.d(280),
         curve: Curves.easeOutCubic,
       );
     } else {
@@ -239,7 +225,6 @@ class _DailyViewState extends State<DailyView> {
     HapticFeedback.lightImpact();
 
     setState(() {
-      _slideDir = dir;
       _displayedMonth = month;
     });
 
@@ -292,15 +277,6 @@ class _DailyViewState extends State<DailyView> {
     await deleteActivity(context, date: _selectedDate, task: task);
   }
 
-  int _countFor(List<DailyTask> all, _Filter f) {
-    return all
-        .where(
-          (t) => !t.done && (f.priority == null || t.priority == f.priority),
-        )
-        .length;
-  }
-
-
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -326,7 +302,7 @@ class _DailyViewState extends State<DailyView> {
       body: HeaderCollapse(child: Stack(
         children: [
           Positioned.fill(
-            child: all.isEmpty
+            child: all.isEmpty && _store.collectionsOn(_selectedDate).isEmpty
                 ? Padding(
                     padding: EdgeInsets.only(top: _headerHeight),
                     child: _EmptyDaily(
@@ -337,7 +313,7 @@ class _DailyViewState extends State<DailyView> {
                     physics: const BouncingScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
                       hp,
-                      _headerHeight + kHeaderGap,
+                      _headerHeight + 14,
                       hp,
                       listBottom,
                     ),
@@ -371,9 +347,10 @@ class _DailyViewState extends State<DailyView> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    tr('daily'),
+                                    tr('todo_title'),
                                     style: TextStyle(
-                                      fontFamily: AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
+                                      fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                                       fontSize: 28,
                                       fontWeight: FontWeight.bold,
                                       color: _primary,
@@ -404,8 +381,8 @@ class _DailyViewState extends State<DailyView> {
                                     borderRadius: BorderRadius.circular(13),
                                   ),
                                 ),
-                                icon: const Icon(
-                                  Icons.refresh_rounded,
+                                icon: const LivaIconView(
+                                  LivaIcons.refresh,
                                   size: 22,
                                 ),
                               ),
@@ -414,17 +391,11 @@ class _DailyViewState extends State<DailyView> {
                       ),
 
                       if (_store.hasAny) ...[
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(hp, compact ? 14 : 20, hp, 8),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: _buildMonthLabel(),
-                          ),
-                        ),
+                        SizedBox(height: compact ? 12 : 16),
                         NotificationListener<ScrollNotification>(
                           onNotification: _onStripScroll,
                           child: SizedBox(
-                            height: compact ? 56 : 64,
+                            height: compact ? 82 : 88,
                             child: ListView.separated(
                               controller: _stripController,
                               padding: EdgeInsets.symmetric(horizontal: hp),
@@ -441,7 +412,8 @@ class _DailyViewState extends State<DailyView> {
                                   selected: _sameDay(days[index], _selectedDate),
                                   today: _isToday(days[index]),
                                   holiday: _isHoliday(days[index]),
-                                  hasTasks: _hasPending(days[index]),
+                                  total: _store.countFor(days[index]),
+                                  pending: _store.pendingCountFor(days[index]),
                                   onTap: () => _selectDate(days[index]),
                                 );
                               },
@@ -450,26 +422,25 @@ class _DailyViewState extends State<DailyView> {
                         ),
                       ],
 
-                      if (all.isNotEmpty)
+                      if (_store.hasAny)
                         Padding(
-                          padding: EdgeInsets.fromLTRB(hp, 14, hp, 0),
-                          child: Row(
-                            children: [
-                              for (var i = 0; i < _Filter.values.length; i++) ...[
-                                if (i > 0) const SizedBox(width: 8),
-                                Expanded(
-                                  child: _FilterChip(
-                                    filter: _Filter.values[i],
-                                    count: _countFor(all, _Filter.values[i]),
-                                    selected: _filter == _Filter.values[i],
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _filter = _Filter.values[i]);
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ],
+                          padding: EdgeInsets.fromLTRB(hp, 12, hp, 0),
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              _isToday(_selectedDate)
+                                  ? tr('today_plans')
+                                  : trp('plans_of', {
+                                      'd': fmtJalali(_selectedDate, year: false),
+                                    }),
+                              style: TextStyle(
+                                fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: _primary,
+                              ),
+                            ),
                           ),
                         ),
                       const SizedBox(height: 12),
@@ -485,28 +456,33 @@ class _DailyViewState extends State<DailyView> {
   }
 
   List<Widget> _buildListChildren(List<DailyTask> all) {
-    final visible = _filter.priority == null
-        ? all
-        : all.where((t) => t.priority == _filter.priority).toList();
-
-    final pending = visible.where((t) => !t.done).toList()..sort(_compare);
-    final completed = visible.where((t) => t.done).toList()..sort(_compare);
+    final loose = all.where((t) => t.collectionId == null).toList();
+    final pending = loose.where((t) => !t.done).toList()..sort(_compare);
+    final completed = loose.where((t) => t.done).toList()..sort(_compare);
+    final collections = _store.collectionsOn(_selectedDate);
 
     final children = <Widget>[];
 
-    if (pending.isEmpty) {
+    // Collections and plain tasks are ONE tight list (collections first), so
+    // they sit together exactly like the task rows do.
+    final anyPending = all.any((t) => !t.done);
+    final items = <Widget>[
+      for (final collection in collections) ..._collectionItems(collection),
+      for (final task in pending) _taskTile(task),
+    ];
+    if (items.isNotEmpty) {
       children.add(
-        _AllDone(
-          text: _filter == _Filter.all
-              ? tr('all_acts_done')
-              : completed.isEmpty
-              ? trp('none_in_cat', {'c': _filter.label})
-              : trp('all_cat_done', {'c': _filter.label}),
-          showIcon: _filter == _Filter.all,
+        AnimatedSize(
+          duration: Fx.d(220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: GroupedColumn(children: items),
         ),
       );
-    } else {
-      children.add(_buildGroup(pending));
+    }
+    if (all.isNotEmpty && !anyPending) {
+      if (items.isNotEmpty) children.add(const SizedBox(height: 14));
+      children.add(_AllDone(text: tr('all_acts_done')));
     }
 
     if (completed.isNotEmpty) {
@@ -522,7 +498,7 @@ class _DailyViewState extends State<DailyView> {
       );
       children.add(
         AnimatedSize(
-          duration: const Duration(milliseconds: 220),
+          duration: Fx.d(220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
           child: _showCompleted
@@ -538,66 +514,68 @@ class _DailyViewState extends State<DailyView> {
     return children;
   }
 
-  Widget _buildMonthLabel() {
-    final key = ValueKey(_monthIndex(_displayedMonth));
-
-    final label = Row(
-      key: key,
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Text(
-          jMonth(_displayedMonth),
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: _primary,
-          ),
+  Widget _taskTile(DailyTask task, {double indent = 0}) {
+    return _TaskTile(
+      key: ValueKey(task.id),
+      task: task,
+      indent: indent,
+      timeText: _timeText(task.time),
+      overdue: _isOverdue(task),
+      onToggle: () => _toggleTask(task),
+      onEdit: () => Navigator.of(context).push(
+        SlideFadeRoute<void>(
+          builder: (_) => DailyDetailView(taskId: task.id, date: _selectedDate),
         ),
-        const SizedBox(width: 8),
-        Text(
-          faDigits('${_displayedMonth.year}'),
-          style: TextStyle(
-            fontFamily: 'inter',
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: _secondary,
-          ),
-        ),
-      ],
-    );
-
-    return ClipRect(
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 240),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: AlignmentDirectional.centerStart,
-          children: [...previous, ?current],
-        ),
-        transitionBuilder: (child, animation) {
-          final incoming = child.key == key;
-          final dx = (incoming ? 0.5 : -0.5) * _slideDir;
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: Offset(dx, 0),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          );
-        },
-        child: label,
       ),
+      onDelete: () => _deleteTask(task),
     );
   }
 
+  /// The collection title row, followed by its activities when it is open.
+  List<Widget> _collectionItems(DailyCollection collection) {
+    final tasks = _store.tasksOfCollection(collection.id, _selectedDate)
+      ..sort((a, b) {
+        if (a.done != b.done) return a.done ? 1 : -1;
+        return _compare(a, b);
+      });
+    final open = _openCollections.contains(collection.id);
+    final doneCount = tasks.where((t) => t.done).length;
+
+    Future<void> addTask() async {
+      await AddPage.open(
+        context,
+        date: _selectedDate,
+        collectionId: collection.id,
+      );
+      if (mounted) setState(() => _openCollections.add(collection.id));
+    }
+
+    return [
+      _CollectionTile(
+        key: ValueKey('c_${collection.id}'),
+        collection: collection,
+        open: open,
+        done: doneCount,
+        total: tasks.length,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() {
+            if (!_openCollections.remove(collection.id)) {
+              _openCollections.add(collection.id);
+            }
+          });
+        },
+        onAdd: addTask,
+        onDelete: () => deleteCollection(context, collection),
+      ),
+      if (open && tasks.isEmpty) _CollectionEmpty(text: tr('collection_empty')),
+      if (open)
+        for (final task in tasks) _taskTile(task, indent: 24),
+    ];
+  }
+
   Widget _buildGroup(List<DailyTask> tasks) {
-    return Column(
+    return GroupedColumn(
       children: [
         for (final task in tasks)
           _TaskTile(
@@ -619,86 +597,6 @@ class _DailyViewState extends State<DailyView> {
 }
 
 
-class _FilterChip extends StatelessWidget {
-  final _Filter filter;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FilterChip({
-    required this.filter,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dot = filter.priority?.dotColor;
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        height: 38,
-        decoration: BoxDecoration(
-          color: selected ? P.text : P.surface,
-          borderRadius: BorderRadius.circular(13),
-          border: selected || !P.light
-              ? null
-              : Border.all(color: P.ov(0.07)),
-        ),
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (dot != null) ...[
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: dot,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                  Text(
-                    filter.label,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? P.onAccent : _primary,
-                    ),
-                  ),
-                  if (count > 0) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      faDigits('$count'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: selected ? P.onAccent.withValues(alpha: 0.6) : _muted,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-
 class _DayTile extends StatelessWidget {
   final Jalali date;
   final double width;
@@ -706,7 +604,8 @@ class _DayTile extends StatelessWidget {
   final bool selected;
   final bool today;
   final bool holiday;
-  final bool hasTasks;
+  final int total;
+  final int pending;
   final VoidCallback onTap;
 
   const _DayTile({
@@ -716,73 +615,62 @@ class _DayTile extends StatelessWidget {
     required this.selected,
     required this.today,
     required this.holiday,
-    required this.hasTasks,
+    required this.total,
+    required this.pending,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final ring = compact ? 26.0 : 30.0;
+    final letterColor = holiday ? _red : (selected ? _primary : _muted);
+    final numberColor = holiday ? _red : (selected ? _primary : _secondary);
+
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
         width: width,
-        decoration: BoxDecoration(
-          color: selected ? P.text : P.surface,
-          borderRadius: BorderRadius.circular(13),
-          border: today && !selected
-              ? Border.all(color: P.ov(0.34), width: 1)
-              : (selected || !P.light)
-              ? null
-              : Border.all(color: P.ov(0.07)),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  weekdayLetter(date.weekDay),
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: selected
-                        ? P.onAccent.withValues(alpha: 0.6)
-                        : holiday
-                        ? _red
-                        : _secondary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  faDigits('${date.day}'),
-                  style: TextStyle(
-                    fontSize: compact ? 15 : 17,
-                    fontWeight: FontWeight.w700,
-                    color: selected
-                        ? holiday
-                              ? _red
-                              : P.onAccent
-                        : holiday
-                        ? _red
-                        : _primary,
-                  ),
-                ),
-              ],
-            ),
-            if (hasTasks)
-              Positioned(
-                bottom: 4,
-                child: Container(
-                  width: 4,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? P.onAccent.withValues(alpha: 0.5) : P.ov(0.7),
-                  ),
+            // Only the selected day gets a box (behind its weekday letter).
+            AnimatedContainer(
+              duration: Fx.d(180),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: selected ? P.ov(0.12) : Colors.transparent,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Text(
+                weekdayLetter(date.weekDay),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: letterColor,
                 ),
               ),
+            ),
+            const SizedBox(height: 8),
+            // Status circle: the arc shows how much of the day is done.
+            CustomPaint(
+              size: Size.square(ring),
+              painter: _StatusRing(
+                total: total,
+                pending: pending,
+                today: today,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              faDigits('${date.day}'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: numberColor,
+              ),
+            ),
           ],
         ),
       ),
@@ -790,9 +678,70 @@ class _DayTile extends StatelessWidget {
   }
 }
 
+/// The small day circle. Its colour follows the progress of the day:
+///   • nothing done yet  → red
+///   • partly done       → yellow, with an arc for the done part
+///   • everything done   → green, full ring
+///   • no activities     → faint empty circle
+class _StatusRing extends CustomPainter {
+  final int total;
+  final int pending;
+  final bool today;
+
+  const _StatusRing({
+    required this.total,
+    required this.pending,
+    required this.today,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.width / 2;
+    const stroke = 3.0;
+
+    if (total == 0) {
+      canvas.drawCircle(center, radius, Paint()..color = P.ov(today ? 0.10 : 0.06));
+      return;
+    }
+
+    final done = (total - pending) / total;
+    final allDone = pending == 0;
+    final color = allDone ? P.green : (done > 0 ? P.yellow : _red);
+    final rect = Rect.fromCircle(center: center, radius: radius - stroke / 2);
+
+    Paint ring(Color c) => Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = stroke
+      ..color = c;
+
+    if (allDone) {
+      // All done: full green ring.
+      canvas.drawArc(rect, 0, 6.2831853, false, ring(color));
+    } else if (done > 0) {
+      // Partly done: yellow arc over a faint yellow track.
+      canvas.drawArc(rect, 0, 6.2831853, false, ring(color.withValues(alpha: 0.2)));
+      canvas.drawArc(rect, -1.5707963, 6.2831853 * done, false, ring(color));
+    } else {
+      // Nothing done yet: soft red disc with a small red dash on its edge.
+      canvas.drawCircle(center, radius, Paint()..color = color.withValues(alpha: 0.16));
+      canvas.drawArc(rect, -1.5707963 - 0.14, 0.28, false, ring(color));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StatusRing old) =>
+      old.total != total || old.pending != pending || old.today != today;
+}
+
 
 class _TaskTile extends StatelessWidget {
   final DailyTask task;
+
+  /// Extra space before the checkbox (activities inside a collection sit
+  /// further in than the collection title).
+  final double indent;
   final String timeText;
   final bool overdue;
   final VoidCallback onToggle;
@@ -802,6 +751,7 @@ class _TaskTile extends StatelessWidget {
   const _TaskTile({
     super.key,
     required this.task,
+    this.indent = 0,
     required this.timeText,
     required this.overdue,
     required this.onToggle,
@@ -819,12 +769,12 @@ class _TaskTile extends StatelessWidget {
 
     return SwipeTile(
       id: task.id,
-      radius: 16,
+      radius: 20,
       done: done,
       onDelete: onDelete,
       onToggle: onToggle,
       child: Material(
-        color: _background,
+        color: _card,
         child: InkWell(
           onTap: onEdit,
           child: ConstrainedBox(
@@ -835,9 +785,9 @@ class _TaskTile extends StatelessWidget {
                   onTap: onToggle,
                   behavior: HitTestBehavior.opaque,
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(4, 14, 16, 14),
+                    padding:  EdgeInsetsDirectional.fromSTEB(16 + indent, 14, 14, 14),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: Fx.d(180),
                       width: 24,
                       height: 24,
                       decoration: BoxDecoration(
@@ -848,7 +798,7 @@ class _TaskTile extends StatelessWidget {
                           width: 2,
                         ),
                       ),
-                      child: popCheck(done, Icon(Icons.check_rounded, color: P.onAccent, size: 17)),
+                      child: popCheck(done, LivaIconView(LivaIcons.check, color: P.onAccent, size: 17)),
                     ),
                   ),
                 ),
@@ -863,10 +813,11 @@ class _TaskTile extends StatelessWidget {
                           children: [
                             Flexible(
                               child: AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 180),
+                                duration: Fx.d(180),
                                 style: TextStyle(
                                   fontFamily:
-                                      AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
+                                      'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: done ? P.textSec : _primary,
@@ -880,7 +831,7 @@ class _TaskTile extends StatelessWidget {
                             ),
                             if (task.repeat != DailyRepeat.none) ...[
                               const SizedBox(width: 8),
-                              Icon(Icons.cached_rounded, size: 17, color: _muted),
+                              LivaIconView(LivaIcons.repeat, size: 17, color: _muted),
                             ],
                           ],
                         ),
@@ -923,6 +874,139 @@ class _TaskTile extends StatelessWidget {
   }
 }
 
+/// Title row of a collection: a bold, larger title with an arrow in front.
+/// Swipe left to add activities (edit icon), swipe right to delete it.
+class _CollectionTile extends StatelessWidget {
+  final DailyCollection collection;
+  final bool open;
+  final int done;
+  final int total;
+  final VoidCallback onTap;
+  final VoidCallback onAdd;
+  final VoidCallback onDelete;
+
+  const _CollectionTile({
+    super.key,
+    required this.collection,
+    required this.open,
+    required this.done,
+    required this.total,
+    required this.onTap,
+    required this.onAdd,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Closed: the arrow points to where the content is (right in English,
+    // left in Persian); open: it points down.
+    final closedTurns = AppSettings.instance.isFa ? 0.25 : -0.25;
+    final complete = total > 0 && done == total;
+
+    return SwipeTile(
+      id: 'c_${collection.id}',
+      radius: 20,
+      actionIcon: LivaIcons.edit,
+      onToggle: onAdd,
+      onDelete: onDelete,
+      child: Material(
+        color: _card,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 66),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 18, 12),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: open ? 0 : closedTurns,
+                    duration: Fx.d(200),
+                    curve: Curves.easeOutCubic,
+                    child: LivaIconView(
+                      LivaIcons.chevronDown,
+                      size: 24,
+                      color: _secondary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          collection.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'inter',
+                            fontFamilyFallback: const ['Vazirmatn'],
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: complete ? _secondary : _primary,
+                          ),
+                        ),
+                        if (collection.note.trim().isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            collection.note.trim().split('\n').first,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, color: _muted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (total > 0) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      faDigits('$done/$total'),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: complete ? P.green : _muted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CollectionEmpty extends StatelessWidget {
+  final String text;
+
+  const _CollectionEmpty({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final slot = GroupSlot.maybeOf(context);
+    return ClipRRect(
+      borderRadius: slot == null
+          ? BorderRadius.circular(20)
+          : radiusFor(slot.first, slot.last),
+      child: Material(
+        color: _card,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 13, color: _muted, height: 1.4),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CompletedHeader extends StatelessWidget {
   final bool expanded;
   final VoidCallback onTap;
@@ -950,8 +1034,8 @@ class _CompletedHeader extends StatelessWidget {
             ),
             AnimatedRotation(
               turns: expanded ? 0 : 0.25,
-              duration: const Duration(milliseconds: 180),
-              child: Icon(Icons.expand_more_rounded, color: _secondary, size: 24),
+              duration: Fx.d(180),
+              child: LivaIconView(LivaIcons.chevronDown, color: _secondary, size: 24),
             ),
           ],
         ),
@@ -962,9 +1046,8 @@ class _CompletedHeader extends StatelessWidget {
 
 class _AllDone extends StatelessWidget {
   final String text;
-  final bool showIcon;
 
-  const _AllDone({required this.text, required this.showIcon});
+  const _AllDone({required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -972,14 +1055,12 @@ class _AllDone extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 26),
       child: Column(
         children: [
-          if (showIcon) ...[
-            Icon(
-              Icons.check_circle_outline_rounded,
-              color: P.text,
-              size: 32,
-            ),
-            const SizedBox(height: 10),
-          ],
+          LivaIconView(
+            LivaIcons.checkCircle,
+            color: P.text,
+            size: 32,
+          ),
+          const SizedBox(height: 10),
           Text(
             text,
             textAlign: TextAlign.center,
@@ -1002,7 +1083,7 @@ class _EmptyDaily extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => EmptyState(
-    icon: Icons.event_note_rounded,
+    icon: LivaIcons.calendarNote,
     title: tr('empty_daily_title'),
     subtitle: tr('empty_daily_sub'),
     actionLabel: tr('now_activity'),

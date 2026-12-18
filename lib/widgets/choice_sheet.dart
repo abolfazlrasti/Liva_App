@@ -1,14 +1,16 @@
+import '../core/settings/fx.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/settings/app_settings.dart';
 import '../core/theme/palette.dart';
 import 'glass_panel.dart';
+import 'liva_icons.dart';
 
 class ChoiceOption<T> {
   final T value;
   final String label;
-  final IconData icon;
+  final LivaIcon icon;
 
   const ChoiceOption({
     required this.value,
@@ -58,7 +60,7 @@ Future<T?> showChoiceSheet<T>({
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: Icon(Icons.close_rounded, color: P.text, size: 26),
+                        icon: LivaIconView(LivaIcons.close, color: P.text, size: 26),
                       ),
                     ],
                   ),
@@ -82,7 +84,7 @@ Future<T?> showChoiceSheet<T>({
                       ),
                       child: Row(
                         children: [
-                          Icon(o.icon, color: P.textSec, size: 24),
+                          LivaIconView(o.icon, color: P.textSec, size: 24),
                           const SizedBox(width: 18),
                           Expanded(
                             child: Text(
@@ -117,7 +119,7 @@ class _Radio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
+      duration: Fx.d(160),
       width: 26,
       height: 26,
       decoration: BoxDecoration(
@@ -127,7 +129,7 @@ class _Radio extends StatelessWidget {
       child: Center(
         child: AnimatedScale(
           scale: selected ? 1 : 0,
-          duration: const Duration(milliseconds: 160),
+          duration: Fx.d(160),
           curve: Curves.easeOutBack,
           child: Container(
             width: 12,

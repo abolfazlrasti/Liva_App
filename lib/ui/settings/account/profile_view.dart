@@ -1,3 +1,4 @@
+import '../../../widgets/glass_panel.dart' show FxBackdrop;
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,7 @@ class _ProfileViewState extends State<ProfileView> {
             fontSize: 26,
             fontWeight: FontWeight.bold,
             fontFamily: _C.fontFamily,
+fontFamilyFallback: const ['Vazirmatn'],
             color: P.text,
           ),
         ),
@@ -111,7 +113,7 @@ class _ProfileViewState extends State<ProfileView> {
         fit: StackFit.expand,
         children: [
           Positioned.fill(
-            child: BackdropFilter(
+            child: FxBackdrop(
               filter: _filter,
               child: DecoratedBox(
                 decoration: BoxDecoration(

@@ -1,3 +1,4 @@
+import '../../core/settings/fx.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ import '../../widgets/app_motion.dart';
 import '../../widgets/swipe_tile.dart';
 import '../../widgets/undo_snackbar.dart';
 import 'shopping_sheet.dart';
+import '../../widgets/liva_icons.dart';
 
 /// "5" / "1.5" / "۱٫۵" depending on the quantity and the language.
 String formatQuantity(double q) {
@@ -97,7 +99,7 @@ class _ShoppingViewState extends State<ShoppingView> {
                           bottom: kNavBarSpace + media.viewPadding.bottom,
                         ),
                         child: EmptyState(
-                          icon: Icons.receipt_long_rounded,
+                          icon: LivaIcons.receipt,
                           title: tr('shopping_empty_title'),
                           subtitle: tr('shopping_empty_sub'),
                           actionLabel: tr('add_item'),
@@ -152,7 +154,7 @@ class _ShoppingViewState extends State<ShoppingView> {
                                   },
                                 ),
                                 AnimatedSize(
-                                  duration: const Duration(milliseconds: 220),
+                                  duration: Fx.d(220),
                                   curve: Curves.easeOutCubic,
                                   alignment: Alignment.topCenter,
                                   child: _showBought
@@ -248,8 +250,8 @@ class _ShoppingViewState extends State<ShoppingView> {
                                       borderRadius: BorderRadius.circular(13),
                                     ),
                                   ),
-                                  icon: const Icon(
-                                    Icons.cleaning_services_outlined,
+                                  icon: const LivaIconView(
+                                    LivaIcons.broom,
                                     size: 21,
                                   ),
                                 ),
@@ -275,29 +277,7 @@ class _Group extends StatelessWidget {
   const _Group({required this.children});
 
   @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: P.surface),
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  thickness: 1,
-                  indent: 56,
-                  endIndent: 0,
-                  color: P.line,
-                ),
-              children[i],
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GroupedColumn(children: children);
 }
 
 class _AllBought extends StatelessWidget {
@@ -311,7 +291,7 @@ class _AllBought extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 28),
       child: Column(
         children: [
-          Icon(Icons.check_circle_outline_rounded, size: 34, color: P.textSec),
+          LivaIconView(LivaIcons.checkCircle, size: 34, color: P.textSec),
           const SizedBox(height: 10),
           Text(text, style: TextStyle(color: P.textSec, fontSize: 14)),
         ],
@@ -351,9 +331,9 @@ class _BoughtHeader extends StatelessWidget {
             const Spacer(),
             AnimatedRotation(
               turns: expanded ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: Icon(
-                Icons.keyboard_arrow_down_rounded,
+              duration: Fx.d(200),
+              child: LivaIconView(
+                LivaIcons.chevronDown,
                 color: P.textSec,
                 size: 22,
               ),
@@ -415,7 +395,7 @@ class _ItemTile extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(4),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
+                      duration: Fx.d(180),
                       width: 26,
                       height: 26,
                       decoration: BoxDecoration(
@@ -426,7 +406,7 @@ class _ItemTile extends StatelessWidget {
                           width: 2,
                         ),
                       ),
-                      child: popCheck(bought, Icon(Icons.check_rounded, size: 18, color: P.onAccent)),
+                      child: popCheck(bought, LivaIconView(LivaIcons.check, size: 18, color: P.onAccent)),
                     ),
                   ),
                 ),
@@ -481,14 +461,14 @@ class _QuantityPill extends StatelessWidget {
     required this.onNudge,
   });
 
-  Widget _button(IconData icon, bool enabled, VoidCallback onTap) {
+  Widget _button(LivaIcon icon, bool enabled, VoidCallback onTap) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onTap : null,
       child: SizedBox(
         width: compact ? 32 : 36,
         height: 36,
-        child: Icon(icon, size: 19, color: enabled ? P.text : P.textDim),
+        child: LivaIconView(icon, size: 19, color: enabled ? P.text : P.textDim),
       ),
     );
   }
@@ -503,7 +483,7 @@ class _QuantityPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _button(Icons.remove_rounded, canDecrease, () => onNudge(-1)),
+          _button(LivaIcons.minus, canDecrease, () => onNudge(-1)),
           ConstrainedBox(
             constraints: BoxConstraints(minWidth: compact ? 44 : 54),
             child: Text(
@@ -516,7 +496,7 @@ class _QuantityPill extends StatelessWidget {
               ),
             ),
           ),
-          _button(Icons.add_rounded, true, () => onNudge(1)),
+          _button(LivaIcons.add, true, () => onNudge(1)),
         ],
       ),
     );

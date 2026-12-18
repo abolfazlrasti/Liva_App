@@ -7,6 +7,7 @@ import '../../core/theme/palette.dart';
 import '../../data/stores/shopping_store.dart';
 import '../../widgets/sheet_frame.dart';
 import 'shopping_view.dart' show formatQuantity;
+import '../../widgets/liva_icons.dart';
 
 /// Add / edit a shopping item: name, quantity (− / +) and unit.
 /// Same frame and opening animation as every other form.
@@ -103,7 +104,7 @@ class _ShoppingSheetState extends State<ShoppingSheet> {
           const SizedBox(height: 8),
           Row(
             children: [
-              _RoundButton(icon: Icons.remove_rounded, onTap: () => _nudge(-1)),
+              _RoundButton(icon: LivaIcons.minus, onTap: () => _nudge(-1)),
               Expanded(
                 child: Center(
                   child: Text(
@@ -116,7 +117,7 @@ class _ShoppingSheetState extends State<ShoppingSheet> {
                   ),
                 ),
               ),
-              _RoundButton(icon: Icons.add_rounded, onTap: () => _nudge(1)),
+              _RoundButton(icon: LivaIcons.add, onTap: () => _nudge(1)),
             ],
           ),
           const SizedBox(height: 22),
@@ -160,7 +161,7 @@ class _Label extends StatelessWidget {
 }
 
 class _RoundButton extends StatelessWidget {
-  final IconData icon;
+  final LivaIcon icon;
   final VoidCallback onTap;
 
   const _RoundButton({required this.icon, required this.onTap});
@@ -176,7 +177,7 @@ class _RoundButton extends StatelessWidget {
         child: SizedBox(
           width: 52,
           height: 52,
-          child: Icon(icon, color: P.text, size: 26),
+          child: LivaIconView(icon, color: P.text, size: 26),
         ),
       ),
     );

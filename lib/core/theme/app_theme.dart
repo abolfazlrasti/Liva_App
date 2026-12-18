@@ -4,12 +4,14 @@ import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransitionsBui
 
 import 'palette.dart';
 
-/// Builds the Material theme for one palette. Fonts: Inter for English,
-/// Vazirmatn for Persian.
+/// Builds the Material theme for one palette. Fonts: Inter for English /
+/// Latin text and Vazirmatn for Persian text, in BOTH app languages (Inter has
+/// no Persian glyphs, so Persian characters fall back to Vazirmatn).
 abstract final class AppTheme {
   static const double radius = 12;
   static const String fontEn = 'inter';
   static const String fontFa = 'Vazirmatn';
+  static const List<String> fontFallback = [fontFa];
 
   static SystemUiOverlayStyle overlay(PaletteData p) {
     final icons = p.isLight ? Brightness.dark : Brightness.light;
@@ -24,7 +26,7 @@ abstract final class AppTheme {
   }
 
   static ThemeData build(PaletteData p, {required bool fa}) {
-    final family = fa ? fontFa : fontEn;
+    const family = fontEn;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
     );
@@ -56,6 +58,7 @@ abstract final class AppTheme {
       brightness: brightness,
       colorScheme: scheme,
       fontFamily: family,
+      fontFamilyFallback: fontFallback,
       scaffoldBackgroundColor: p.bg,
       canvasColor: p.bg,
       dividerColor: p.line,
@@ -80,6 +83,7 @@ abstract final class AppTheme {
         systemOverlayStyle: overlay(p),
         titleTextStyle: TextStyle(
           fontFamily: family,
+          fontFamilyFallback: fontFallback,
           color: p.text,
           fontSize: 20,
           fontWeight: FontWeight.w600,
@@ -101,6 +105,7 @@ abstract final class AppTheme {
           shape: shape,
           textStyle: TextStyle(
             fontFamily: family,
+            fontFamilyFallback: fontFallback,
             fontSize: 15,
             fontWeight: FontWeight.w600,
           ),
@@ -147,12 +152,14 @@ abstract final class AppTheme {
         ),
         titleTextStyle: TextStyle(
           fontFamily: family,
+          fontFamilyFallback: fontFallback,
           color: p.text,
           fontSize: 18,
           fontWeight: FontWeight.w600,
         ),
         contentTextStyle: TextStyle(
           fontFamily: family,
+          fontFamilyFallback: fontFallback,
           color: p.textSec,
           fontSize: 14,
           height: 1.5,
@@ -172,6 +179,7 @@ abstract final class AppTheme {
         elevation: 0,
         contentTextStyle: TextStyle(
           fontFamily: family,
+          fontFamilyFallback: fontFallback,
           color: p.text,
           fontSize: 14,
         ),

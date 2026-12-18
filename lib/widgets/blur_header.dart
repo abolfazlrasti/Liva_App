@@ -1,8 +1,9 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 
+import '../core/settings/fx.dart';
 import '../core/theme/palette.dart';
+import 'collapsible_header.dart' show HeaderScroll;
+import 'glass_filter.dart';
 
 /// Reports the size of its child after each layout.
 class MeasureSize extends StatefulWidget {
@@ -28,65 +29,93 @@ class _MeasureSizeState extends State<MeasureSize> {
   }
 }
 
-/// Translucent blurred header: the page content scrolls beneath it.
+/// The page header, in the style of iOS 27's navigation bar.
+///
+/// ONE glass layer, nothing stacked:
+///  * at the top of the page it is completely clear (just the large title on
+///    the page background),
+///  * as content scrolls underneath it, a single blur + tint fades in
+///    together with a hairline at the bottom edge ("scroll edge effect").
+///
+/// Pages that have no [HeaderCollapse] (so no scroll offset) always show the
+/// glass. With the glass effect off it is a plain solid bar.
 class BlurHeader extends StatelessWidget {
   final Widget child;
   final Color? color;
 
   const BlurHeader({super.key, required this.child, this.color});
 
-  static const double _band = 12;
+  static const double _sigma = 24;
+  static const double _fadeDistance = 28; // px of scrolling for full glass
 
-  Widget _fade(Color c, {
-    required double bottom,
-    required double sigma,
-    required double from,
-    required double to,
-  }) {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: bottom,
-      height: _band,
-      child: IgnorePointer(
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [c.withValues(alpha: from), c.withValues(alpha: to)],
-                ),
-              ),
+  /// The single glass layer. [q] is 0 (clear) … 1 (full), in 1/8 steps so the
+  /// blur filters can be cached.
+  Widget _glass(Color c, double q) {
+    if (q <= 0) return const SizedBox.shrink();
+    final a = (P.light ? 0.74 : 0.64) * q;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: GlassFilter.blur(_sigma * q, saturation: 1 + 0.6 * q),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [c.withValues(alpha: a), c.withValues(alpha: a * 0.85)],
+            ),
+            border: Border(
+              bottom: BorderSide(color: P.ov(0.09 * q), width: 0.6),
             ),
           ),
+          child: const SizedBox.expand(),
         ),
       ),
+    );
+  }
+
+  Widget _compose(Color c, double q, Widget content) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: IgnorePointer(child: _glass(c, q))),
+        content,
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = color ?? P.bg;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: IgnorePointer(
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                child: ColoredBox(color: c.withValues(alpha: 0.72)),
-              ),
-            ),
+
+    // Glass off: an opaque bar with a hairline.
+    if (!Fx.glass) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(child: ColoredBox(color: c)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 0.6,
+            child: ColoredBox(color: P.ov(0.07)),
           ),
-        ),
-        _fade(c, bottom: -_band, sigma: 8, from: 0.72, to: 0.36),
-        _fade(c, bottom: -_band * 2, sigma: 3, from: 0.36, to: 0.0),
-        child,
-      ],
+          child,
+        ],
+      );
+    }
+
+    final scroll = HeaderScroll.maybeOf(context);
+    if (scroll == null) return _compose(c, 1, child);
+
+    return ValueListenableBuilder<double>(
+      valueListenable: scroll,
+      child: child,
+      builder: (context, y, content) {
+        final t = Curves.easeOut.transform((y / _fadeDistance).clamp(0.0, 1.0));
+        final q = (t * 8).round() / 8;
+        return _compose(c, q, content!);
+      },
     );
   }
 }

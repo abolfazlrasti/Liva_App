@@ -1,30 +1,68 @@
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../routes/routes.dart';
 import '../../routes/ios_sheet.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/navigation/page_actions.dart';
-import '../../widgets/glass_panel.dart';
+import '../../widgets/liva_icons.dart';
 import '../calendar/calendar_view.dart';
 import '../daily/add_page.dart';
+import '../../core/settings/fx.dart';
+import '../../widgets/glass_filter.dart';
 import '../../core/theme/palette.dart';
 
 abstract final class _C {
   static Color get background => P.bgDeep;
+
+  // Linear uses ONE foreground colour for every icon and label (selected or
+  // not). Only the pill tells you where you are.
   static Color get active => P.text;
-  // Dimmed color for unselected rows so the selected one stands out clearly.
-  static Color get inactive => P.textSec;
 
-  static Color get glassSelected => P.ov(0.15); // white @ ~15%
+  // Glass surface: page colour + 6 % white (≈ #181818 in dark), 72 % opaque
+  // so the blurred page shows through like Linear's expanded menu.
+  // Light mode needs a denser glass: text and coloured bars behind it would
+  // otherwise smudge the bar and the menu.
+  static Color get surface => Color.alphaBlend(
+    P.ov(P.light ? 0.035 : 0.06),
+    P.bgDeep,
+  ).withValues(alpha: P.light ? 0.90 : 0.80);
+  static Color get hairline => P.ov(0.08);
 
-  // Sliding indicator on the main bar (soft gray pill like the reference).
-  static Color get navIndicator => P.ov(0.08); // white @ ~8%
+  // Glass off: the same tint, fully opaque, no blur.
+  static Color get solidSurface =>
+      Color.alphaBlend(P.ov(P.light ? 0.03 : 0.06), P.bgDeep);
+
+  // Soft 3D: light comes from above. A thin bright rim on the top edge, a
+  // faint shade on the bottom edge, and a soft shadow under the glass.
+  static Color get rimTop => P.light
+      ? Colors.white.withValues(alpha: 0.95)
+      : Colors.white.withValues(alpha: 0.30);
+  static Color get rimBottom => P.light
+      ? Colors.black.withValues(alpha: 0.10)
+      : Colors.black.withValues(alpha: 0.35);
+  static Color get glazeTop =>
+      P.light ? Colors.white.withValues(alpha: 0.0) : Colors.white.withValues(alpha: 0.05);
+  static Color get glazeBottom =>
+      Colors.black.withValues(alpha: P.light ? 0.02 : 0.12);
+  static Color get dropShadow =>
+      Colors.black.withValues(alpha: P.light ? 0.08 : 0.30);
+
+  /// The active tab / selected menu row: a flat, calm pill.
+  /// Light mode = soft grey (never white), dark mode = faint white veil.
+  /// No blurred shadow: cheap to paint, so the jelly animation stays smooth
+  /// on old phones.
+  static BoxDecoration raisedPill(double height) => BoxDecoration(
+        borderRadius: BorderRadius.circular(height),
+        color: P.light ? const Color(0xFFDFDFE6) : P.ov(0.11),
+        border: Border.all(
+          color: P.light ? P.ov(0.06) : Colors.white.withValues(alpha: 0.06),
+          width: 0.8,
+        ),
+      );
 
   // Change the font in ONE place (family name from pubspec.yaml).
   static const fontFamily = 'inter';
@@ -32,7 +70,7 @@ abstract final class _C {
 
 class _NavItem {
   final String labelKey;
-  final IconData icon;
+  final LivaIcon icon;
   final String route;
 
   const _NavItem({
@@ -54,9 +92,16 @@ class Navigationbarview extends StatefulWidget {
 class _NavigationbarviewState extends State<Navigationbarview>
     with TickerProviderStateMixin {
   // ---- Layout constants -------------------------------------------------
-  static const double _barHeight = 52;
-  static const double _rowExtent = 48; // 46 row + 2 vertical padding
-  static const double _menuVerticalPadding = 10; // 5 top + 5 bottom
+  // Measured from the Linear recordings (dp):
+  // bar 56 = 48 inner + 4 padding on each side · 4 slots of 64 · "+" 56 · gap 12
+  static const double _barHeight = 48; // inner height of the bar row
+  static const double _barPadding = 4;
+  static const double _barOuterHeight = _barHeight + _barPadding * 2; // 56
+  static const double _createSize = 56;
+  static const double _createGap = 12;
+  static const double _maxWidth = 4 * 64 + _barPadding * 2 + _createSize + _createGap; // 332
+  static const double _rowExtent = 50; // 46 pill + 2 + 2
+  static const double _menuVerticalPadding = 8; // 4 top + 4 bottom
 
   // Distance (px) the finger must travel for a full open/close.
   late final double _dragRange =
@@ -100,33 +145,33 @@ class _NavigationbarviewState extends State<Navigationbarview>
   final List<_NavItem> _mainItems = const [
     _NavItem(
       labelKey: 'nav_dashboard',
-      icon: Symbols.space_dashboard_rounded,
+      icon: LivaIcons.dashboard,
       route: '/Dashboard',
     ),
-    _NavItem(labelKey: 'nav_daily', icon: Symbols.task_alt_rounded, route: '/Daily'),
-    _NavItem(labelKey: 'nav_finance', icon: Symbols.wallet_rounded, route: '/Money'),
+    _NavItem(labelKey: 'nav_daily', icon: LivaIcons.daily, route: '/Daily'),
+    _NavItem(labelKey: 'nav_finance', icon: LivaIcons.finance, route: '/Money'),
   ];
 
   late final List<_NavItem> _allItems = [
     ..._mainItems,
     const _NavItem(
       labelKey: 'nav_calendar',
-      icon: Symbols.calendar_month_rounded,
+      icon: LivaIcons.calendar,
       route: '/Calendar',
     ),
     const _NavItem(
       labelKey: 'nav_shopping',
-      icon: Symbols.receipt_long_rounded,
+      icon: LivaIcons.shopping,
       route: '/Shopping',
     ),
     const _NavItem(
       labelKey: 'nav_deadline',
-      icon: Symbols.hourglass_top_rounded,
+      icon: LivaIcons.deadline,
       route: '/Deadline',
     ),
     const _NavItem(
       labelKey: 'nav_settings',
-      icon: Symbols.settings_rounded,
+      icon: LivaIcons.settings,
       route: '/settings',
     ),
   ];
@@ -135,6 +180,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this);
+
   }
 
   @override
@@ -152,6 +198,16 @@ class _NavigationbarviewState extends State<Navigationbarview>
 
     if (mounted) {
       setState(() => _isExpanded = expand);
+    }
+
+    // Spring off: a plain, short ease-out slide.
+    if (!Fx.nav) {
+      _controller.animateTo(
+        expand ? 1.0 : 0.0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+      );
+      return;
     }
 
     final simulation = SpringSimulation(
@@ -286,16 +342,17 @@ class _NavigationbarviewState extends State<Navigationbarview>
 
   // ---- Add page (iOS-style sheet) --------------------------------------
 
-  Future<void> _openAddPage() async {
+  Future<void> _openAddPage({Jalali? date}) async {
     HapticFeedback.lightImpact();
     _dismissMenu();
 
     await showIosSheet<void>(
       context,
       AddPage(
-        date: _allItems[_selectedIndex].route == '/Dashboard'
-            ? Jalali.now()
-            : CalendarView.sharedSelectedDate.value,
+        date: date ??
+            (_allItems[_selectedIndex].route == '/Dashboard'
+                ? Jalali.now()
+                : CalendarView.sharedSelectedDate.value),
       ),
     );
   }
@@ -323,25 +380,39 @@ class _NavigationbarviewState extends State<Navigationbarview>
           child: _buildContent(),
           builder: (context, t, child) {
             final topInset = MediaQuery.paddingOf(context).top;
+            final radius = 36 * t;
             return Transform.translate(
               offset: Offset(0, topInset * 0.5 * t),
               child: Transform.scale(
                 scale: 1 - 0.08 * t,
                 alignment: Alignment.topCenter,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(36 * t),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      child!,
-                      // Page behind gets a little darker.
-                      IgnorePointer(
-                        child: ColoredBox(
-                          color: Colors.black.withValues(alpha: 0.35 * t),
-                        ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          // The page is drawn once into its own layer; the
+                          // shrinking only transforms that layer, so heavy
+                          // pages (Money, Deadlines) stay smooth.
+                          RepaintBoundary(child: child!),
+                          // Page behind gets a little darker.
+                          IgnorePointer(
+                            child: ColoredBox(
+                              color: Colors.black.withValues(alpha: 0.35 * t),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    // Always-round corners, whatever the page contains.
+                    SheetCornerMask(
+                      radius: radius,
+                      color: const Color(0xFF000000),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -379,7 +450,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
                     behavior: HitTestBehavior.opaque,
                     onTap: _dismissMenu,
                     child: ColoredBox(
-                      color: Colors.black.withValues(alpha: 0.45 * t),
+                      color: Colors.transparent,
                     ),
                   ),
                 );
@@ -400,10 +471,11 @@ class _NavigationbarviewState extends State<Navigationbarview>
   Widget _buildNavigation() {
     final showCreate = _allItems[_selectedIndex].route != '/settings';
 
-    // The "+" button (52) and its gap (10) take 62px. Without the button
+    // The "+" button and its gap take this much. Without the button
     // (Settings) the same width is split on both sides, so the bar keeps its
     // size and sits exactly in the middle of the screen.
-    const double sideWhenHidden = 31;
+    const double createSlot = _createSize + _createGap;
+    const double sideWhenHidden = createSlot / 2;
 
     final bar = Expanded(
       child: GestureDetector(
@@ -412,10 +484,10 @@ class _NavigationbarviewState extends State<Navigationbarview>
         onVerticalDragUpdate: _handleDragUpdate,
         onVerticalDragEnd: _handleDragEnd,
         onVerticalDragCancel: _handleDragCancel,
-        child: GlassPanel(
-          radius: 30,
+        child: _LinearGlass(
+          radius: _barOuterHeight / 2,
           child: Padding(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.all(_barPadding),
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, _) {
@@ -462,26 +534,26 @@ class _NavigationbarviewState extends State<Navigationbarview>
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
+        constraints: const BoxConstraints(maxWidth: _maxWidth),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: Fx.d(220),
               curve: Curves.easeOutCubic,
               width: showCreate ? 0 : sideWhenHidden,
-              height: _barHeight,
+              height: _barOuterHeight,
             ),
             bar,
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: Fx.d(220),
               curve: Curves.easeOutCubic,
-              width: showCreate ? 62 : sideWhenHidden,
-              height: _barHeight,
+              width: showCreate ? createSlot : sideWhenHidden,
+              height: _barOuterHeight,
               alignment: AlignmentDirectional.centerEnd,
               child: showCreate
                   ? Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 10),
+                      padding: const EdgeInsetsDirectional.only(start: _createGap),
                       child: _CreateButton(visible: true, onTap: _onCreate),
                     )
                   : null,
@@ -504,25 +576,14 @@ class _NavigationbarviewState extends State<Navigationbarview>
 
           return Stack(
             children: [
-              // Sliding active pill, snug against the bar edges.
-              // Directional: in Persian (RTL) the tabs run right to left, so the
-              // pill must be measured from the start edge, not from the left.
-              AnimatedPositionedDirectional(
-                duration: const Duration(milliseconds: 380),
-                curve: Curves.easeOutQuart,
-                start: indicatorSlot * slotWidth,
-                top: 0,
-                width: slotWidth,
+              // Jelly pill: sticks to the old tab, stretches, then snaps onto
+              // the new one. Directional: in Persian (RTL) the tabs run right
+              // to left, so it is measured from the start edge.
+              _JellyPill(
+                index: indicatorSlot,
+                slotWidth: slotWidth,
                 height: _barHeight,
-                child: Padding(
-                  padding: const EdgeInsets.all(1),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: _C.navIndicator,
-                      borderRadius: BorderRadius.circular(_barHeight),
-                    ),
-                  ),
-                ),
+                decoration: _C.raisedPill(_barHeight),
               ),
               Row(
                 children: [
@@ -532,7 +593,6 @@ class _NavigationbarviewState extends State<Navigationbarview>
                       height: _barHeight,
                       child: _MainTab(
                         item: _mainItems[index],
-                        selected: _selectedIndex == index,
                         onTap: () => _selectItem(index),
                       ),
                     ),
@@ -540,7 +600,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
                     width: slotWidth,
                     height: _barHeight,
                     child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
+                      duration: Fx.d(220),
                       switchInCurve: Curves.easeOutCubic,
                       switchOutCurve: Curves.easeInCubic,
                       transitionBuilder: (child, animation) => FadeTransition(
@@ -576,11 +636,16 @@ class _NavigationbarviewState extends State<Navigationbarview>
   }
 
   Widget _buildExpandedMenu(double t) {
-    const rowDelay = 0.035; // stagger between rows
+    final rowDelay = Fx.nav ? 0.035 : 0.0; // stagger between rows
     const rowSpan = 0.45; // how much of `t` one row takes to appear
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 5, 4, 5),
+      // Horizontal inset: the selected pill floats inside the glass with
+      // breathing room on both sides, like Linear.
+      padding: const EdgeInsets.symmetric(
+        vertical: _menuVerticalPadding / 2,
+        horizontal: 6,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -611,53 +676,267 @@ class _NavigationbarviewState extends State<Navigationbarview>
   }
 }
 
-class _MainTab extends StatelessWidget {
-  final _NavItem item;
-  final bool selected;
-  final VoidCallback onTap;
+/// The sliding pill of the closed bar. Both edges move with different timing:
+/// the leading edge runs ahead, the trailing edge follows a moment later, so
+/// the pill stretches and then contracts (iOS "jelly"). Only one positioned
+/// box is animated: no blur, no shader, no layout of the tabs themselves.
+class _JellyPill extends StatefulWidget {
+  final int index;
+  final double slotWidth;
+  final double height;
+  final BoxDecoration decoration;
 
-  const _MainTab({
-    required this.item,
-    required this.selected,
-    required this.onTap,
+  const _JellyPill({
+    required this.index,
+    required this.slotWidth,
+    required this.height,
+    required this.decoration,
   });
 
   @override
+  State<_JellyPill> createState() => _JellyPillState();
+}
+
+class _JellyPillState extends State<_JellyPill>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 400),
+  );
+  late final Animation<double> _lead = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0.0, 0.7, curve: Curves.easeOutCubic),
+  );
+  late final Animation<double> _trail = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0.18, 1.0, curve: Curves.easeOutCubic),
+  );
+
+  late int _from = widget.index;
+  late int _to = widget.index;
+
+  @override
+  void didUpdateWidget(_JellyPill old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      // Jelly off: the pill glides to the new tab with one simple ease-out.
+      _c.duration = Duration(milliseconds: Fx.nav ? 400 : 220);
+      _from = _to;
+      _to = widget.index;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(30),
-            // No tap flash: only the sliding indicator shows the selection.
-            splashFactory: NoSplash.splashFactory,
-            splashColor: Colors.transparent,
-            highlightColor: Colors.transparent,
-            hoverColor: Colors.transparent,
-            focusColor: Colors.transparent,
-            child: const SizedBox.expand(),
-          ),
-        ),
-        IgnorePointer(
-          child: Center(
-            child: AnimatedScale(
-              scale: selected ? 1.06 : 1,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutBack,
-              child: Icon(
-                item.icon,
-                size: 27,
-                weight: 700,
-                fill: selected ? 1 : 0,
-                color: _C.active,
+    final w = widget.slotWidth;
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final forward = _to >= _from;
+          final simple = Curves.easeOutCubic.transform(_c.value);
+          final lead = Fx.nav ? _lead.value : simple;
+          final trail = Fx.nav ? _trail.value : simple;
+          final startT = forward ? trail : lead;
+          final endT = forward ? lead : trail;
+          final startEdge = _from * w + (_to - _from) * w * startT;
+          final endEdge = _from * w + w + (_to - _from) * w * endT;
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              PositionedDirectional(
+                start: startEdge,
+                top: 0,
+                width: (endEdge - startEdge).clamp(0.0, double.infinity),
+                height: widget.height,
+                child: DecoratedBox(decoration: widget.decoration),
               ),
-            ),
-          ),
-        ),
-      ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Translucent surface (bar, menu and "+" button): blur of the page behind it,
+/// a tinted 72 % fill and a hairline border — the glass of Linear's menu.
+class _LinearGlass extends StatelessWidget {
+  final double radius;
+  final Widget child;
+
+  const _LinearGlass({required this.radius, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    final glass = Fx.glass;
+    return CustomPaint(
+      // No blurred shadow when glass is off (cheaper to paint).
+      painter: glass ? _GlassShadowPainter(radius, _C.dropShadow) : null,
+      foregroundPainter: _GlassRimPainter(
+        radius,
+        _C.rimTop,
+        _C.hairline,
+        _C.rimBottom,
+      ),
+      child: ClipRRect(
+        borderRadius: r,
+        child: glass
+            ? BackdropFilter(
+                filter: GlassFilter.blur(26, saturation: 1.8),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: _C.surface,
+                    borderRadius: r,
+                    // Light glaze on top, soft shade at the bottom: a gentle dome.
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [_C.glazeTop, const Color(0x00000000), _C.glazeBottom],
+                      stops: const [0.0, 0.5, 1.0],
+                    ),
+                  ),
+                  child: child,
+                ),
+              )
+            : DecoratedBox(
+                decoration: BoxDecoration(color: _C.solidSurface, borderRadius: r),
+                child: child,
+              ),
+      ),
+    );
+  }
+}
+
+/// Soft shadow that is drawn ONLY outside the glass, so it never darkens
+/// the blurred content seen through it.
+class _GlassShadowPainter extends CustomPainter {
+  final double radius;
+  final Color color;
+
+  const _GlassShadowPainter(this.radius, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(radius),
+    );
+    final outside = Path.combine(
+      PathOperation.difference,
+      Path()..addRect(Rect.fromLTWH(-80, -80, size.width + 160, size.height + 160)),
+      Path()..addRRect(rrect),
+    );
+    canvas.save();
+    canvas.clipPath(outside);
+    canvas.drawRRect(
+      rrect.shift(const Offset(0, 6)),
+      Paint()
+        ..color = color
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_GlassShadowPainter old) =>
+      old.radius != radius || old.color != color;
+}
+
+/// 1px rim: bright on top, fading to a faint line at the bottom.
+class _GlassRimPainter extends CustomPainter {
+  final double radius;
+  final Color top;
+  final Color mid;
+  final Color bottom;
+
+  const _GlassRimPainter(this.radius, this.top, this.mid, this.bottom);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(0.5),
+      Radius.circular(radius - 0.5),
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [top, mid, bottom],
+          stops: const [0.0, 0.45, 1.0],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter old) =>
+      old.radius != radius ||
+      old.top != top ||
+      old.mid != mid ||
+      old.bottom != bottom;
+}
+
+/// Tiny press feedback (replaces the ripple, which Linear does not have).
+class _PressScale extends StatefulWidget {
+  final VoidCallback? onTap;
+  final Widget child;
+
+  const _PressScale({required this.onTap, required this.child});
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down && Fx.micro ? 0.92 : 1,
+        duration: Fx.d(120),
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+class _MainTab extends StatelessWidget {
+  final _NavItem item;
+  final VoidCallback onTap;
+
+  const _MainTab({required this.item, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    // No ripple, no scale, no fill change: only the sliding pill shows the
+    // selection (same icon, same colour, same weight for every tab).
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Center(
+        child: LivaIconView(item.icon, size: 27, color: _C.active),
+      ),
     );
   }
 }
@@ -672,39 +951,19 @@ class _MoreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: expanded ? tr('nav_close_menu') : tr('nav_more'),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(30),
-          onTap: onTap,
-          child: Center(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(scale: animation, child: child),
-                );
-              },
-              child: Icon(
-                expanded
-                    ? Symbols.keyboard_arrow_up_rounded
-                    : Symbols.unfold_more_rounded,
-                key: ValueKey(expanded),
-                color: _C.active,
-                size: 25,
-                weight: 700,
-              ),
-            ),
-          ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: LivaIconView(LivaIcons.expand, size: 27, color: _C.active),
         ),
       ),
     );
   }
 }
 
+/// Last slot when the current page lives inside the menu: that page's icon
+/// plus tiny up/down chevrons, exactly like Linear.
 class _SplitButton extends StatelessWidget {
   final _NavItem item;
   final VoidCallback onSelect;
@@ -713,29 +972,25 @@ class _SplitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(30),
-        onTap: onSelect,
-        child: Center(
-          child: Icon(
-            item.icon,
-            color: _C.active,
-            size: 27,
-            weight: 700,
-            fill: 1,
-          ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onSelect,
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LivaIconView(item.icon, size: 27, color: _C.active),
+            const SizedBox(width: 2),
+            LivaIconView(LivaIcons.expand, size: 14, color: _C.active),
+          ],
         ),
       ),
     );
   }
 }
 
-/// A single row of the expanded menu.
-/// Same language as the bar: a plain icon (no inner tile), a pill-shaped
-/// glass fill for the selected row, bright icon + text when selected and
-/// dimmed otherwise.
+/// A single row of the expanded menu: icon + label, same colour and weight
+/// for every row. The selected row only gets the pill.
 class _ListRow extends StatelessWidget {
   final _NavItem item;
   final bool selected;
@@ -749,54 +1004,52 @@ class _ListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? _C.active : _C.inactive;
-
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: Fx.d(220),
         curve: Curves.easeOutCubic,
         height: 46,
-        decoration: BoxDecoration(
-          color: selected ? _C.glassSelected : Colors.transparent,
-          borderRadius: BorderRadius.circular(23),
-        ),
-        // Material + InkWell ABOVE the colored container so the ripple
-        // is visible on top of the selected fill.
+        decoration: selected
+            ? _C.raisedPill(46)
+            : BoxDecoration(borderRadius: BorderRadius.circular(23)),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(23),
+            splashFactory: NoSplash.splashFactory,
+            splashColor: Colors.transparent,
+            highlightColor: Colors.transparent,
+            hoverColor: Colors.transparent,
+            focusColor: Colors.transparent,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 18, 0),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
               child: Row(
                 children: [
-                  Icon(
-                    item.icon,
-                    size: 24,
-                    weight: selected ? 700 : 500,
-                    fill: selected ? 1 : 0,
-                    color: color,
+                  // Fixed 24 box: every icon has the same optical size and
+                  // sits on the same vertical line as the label's x-height.
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: Center(
+                      child: LivaIconView(item.icon, size: 24, color: _C.active),
+                    ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 200),
+                    child: Text(
+                      tr(item.labelKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontFamily: _C.fontFamily,
-                        color: color,
-                        fontSize: 15.5,
-                        height: 1.2,
+                        fontFamilyFallback: const ['Vazirmatn'],
+                        color: _C.active,
+                        fontSize: 16,
+                        height: 1.15,
                         letterSpacing: -0.2,
-                        fontWeight: selected
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                      child: Text(
-                        tr(item.labelKey),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -812,7 +1065,7 @@ class _ListRow extends StatelessWidget {
 
 class _CreateButton extends StatelessWidget {
   final bool visible;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _CreateButton({required this.visible, required this.onTap});
 
@@ -822,34 +1075,29 @@ class _CreateButton extends StatelessWidget {
       ignoring: !visible,
       child: AnimatedScale(
         scale: visible ? 1 : 0,
-        duration: const Duration(milliseconds: 220),
+        duration: Fx.d(220),
         curve: Curves.easeOutBack,
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 160),
+          duration: Fx.d(160),
           child: Semantics(
             button: true,
             label: tr('nav_create'),
             child: Tooltip(
               message: tr('nav_create'),
-              child: SizedBox(
-                width: 52,
-                height: 52,
-                child: GlassPanel(
-                  radius: 26,
-                  child: Material(
-                    color: Colors.transparent,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: onTap,
-                      child: Center(
-                        child: Icon(
-                          Symbols.add_rounded,
-                          color: _C.active,
-                          size: 29,
-                          weight: 700,
-                        ),
+              child: _PressScale(
+                onTap: onTap,
+                // Same height as the bar, centred on the same line.
+                child: SizedBox(
+                  width: _NavigationbarviewState._createSize,
+                  height: _NavigationbarviewState._createSize,
+                  child: _LinearGlass(
+                    radius: _NavigationbarviewState._createSize / 2,
+                    child: Center(
+                      child: LivaIconView(
+                        LivaIcons.add,
+                        size: 24,
+                        color: _C.active,
                       ),
                     ),
                   ),

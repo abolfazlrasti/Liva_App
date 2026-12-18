@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../calendar/liva_calendar.dart';
 
 import '../l10n/strings.dart';
 import '../settings/app_settings.dart';
@@ -84,13 +84,7 @@ String daysText(int days) {
 }
 
 /// Days from [from] to [to] (negative when [to] is in the past).
-int daysBetween(Jalali from, Jalali to) {
-  final a = from.toDateTime();
-  final b = to.toDateTime();
-  return DateTime.utc(b.year, b.month, b.day)
-      .difference(DateTime.utc(a.year, a.month, a.day))
-      .inDays;
-}
+int daysBetween(Jalali from, Jalali to) => LivaCalendar.daysBetween(from, to);
 
 /// Overdue / within 3 days = red, within a week = yellow, otherwise gray.
 Color urgencyColor(int days) {

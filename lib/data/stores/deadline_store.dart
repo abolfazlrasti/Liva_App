@@ -2,26 +2,13 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 import '../../core/l10n/strings.dart';
 import '../storage/app_storage.dart';
 
 // ---------------------------------------------------------------------------
 // Enums
 // ---------------------------------------------------------------------------
-
-enum DeadlineCategory {
-  car('dl_cat_car', Icons.directions_car_rounded),
-  documents('dl_cat_docs', Icons.description_rounded),
-  bill('dl_cat_bill', Icons.receipt_long_rounded),
-  other('dl_cat_other', Icons.more_horiz_rounded);
-
-  final String _key;
-  final IconData icon;
-  const DeadlineCategory(this._key, this.icon);
-
-  String get label => tr(_key);
-}
 
 /// Alarm for a deadline: rings at the due time or one hour before.
 enum DeadlineAlert {
@@ -63,7 +50,8 @@ T _enumAt<T>(List<T> values, Object? index, T fallback) {
 class Deadline {
   final String id;
   String title;
-  DeadlineCategory category;
+  /// Free text the user made up (empty = no category).
+  String category;
   Jalali date;
   TimeOfDay? time;
   int? amount;
@@ -79,7 +67,7 @@ class Deadline {
     required this.id,
     required this.title,
     required this.date,
-    this.category = DeadlineCategory.other,
+    this.category = '',
     this.time,
     this.amount,
     this.repeat = DeadlineRepeat.none,
@@ -92,7 +80,7 @@ class Deadline {
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
-    'category': category.index,
+    'cat': category,
     'date': [date.year, date.month, date.day],
     'time': time == null ? null : time!.hour * 60 + time!.minute,
     'amount': amount,
@@ -130,11 +118,9 @@ class Deadline {
           ? (j['id'] as String).trim()
           : DateTime.now().microsecondsSinceEpoch.toString(),
       title: (j['title'] as String?) ?? '',
-      category: _enumAt(
-        DeadlineCategory.values,
-        j['category'],
-        DeadlineCategory.other,
-      ),
+      // Older saves stored a fixed category index under 'category'; those
+      // presets are gone, so they simply load as "no category".
+      category: ((j['cat'] as String?) ?? '').trim(),
       date: Jalali(year, month, day),
       time: safeTime,
       amount: rawAmount is num ? rawAmount.toInt() : null,
@@ -164,6 +150,19 @@ class DeadlineStore extends ChangeNotifier {
   Future<void> _saveQueue = Future<void>.value();
 
   List<Deadline> get items => List.unmodifiable(_items);
+
+  /// The categories the user has made, most used first.
+  List<String> get categories {
+    final counts = <String, int>{};
+    for (final d in _items) {
+      if (d.category.isNotEmpty) {
+        counts[d.category] = (counts[d.category] ?? 0) + 1;
+      }
+    }
+    final list = counts.keys.toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return list;
+  }
 
   bool get isLoaded => _loaded;
 
@@ -274,7 +273,7 @@ class DeadlineStore extends ChangeNotifier {
 
   void add({
     required String title,
-    required DeadlineCategory category,
+    String category = '',
     required Jalali date,
     required TimeOfDay? time,
     required int? amount,
@@ -286,7 +285,7 @@ class DeadlineStore extends ChangeNotifier {
       Deadline(
         id: _newId(),
         title: title.trim(),
-        category: category,
+        category: category.trim(),
         date: date,
         time: time,
         amount: amount,
@@ -301,7 +300,7 @@ class DeadlineStore extends ChangeNotifier {
   void update(
     Deadline deadline, {
     required String title,
-    required DeadlineCategory category,
+    String category = '',
     required Jalali date,
     required TimeOfDay? time,
     required int? amount,
@@ -311,7 +310,7 @@ class DeadlineStore extends ChangeNotifier {
   }) {
     deadline
       ..title = title.trim()
-      ..category = category
+      ..category = category.trim()
       ..date = date
       ..time = time
       ..amount = amount

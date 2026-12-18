@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// All colors of one theme.
 class PaletteData {
   final bool isLight;
-  final Color bg, bgDeep, surface, field, fieldSel, raised, line;
+  final Color bg, bgDeep, sheet, surface, field, fieldSel, raised, line;
   final Color text, textSec, textDim, onAccent;
   final Color red, yellow, green;
   final Color glassTop, glassBottom, glassBorder;
@@ -12,6 +12,7 @@ class PaletteData {
     required this.isLight,
     required this.bg,
     required this.bgDeep,
+    required this.sheet,
     required this.surface,
     required this.field,
     required this.fieldSel,
@@ -33,6 +34,7 @@ class PaletteData {
     isLight: false,
     bg: Color(0xFF121212),
     bgDeep: Color(0xFF0B0B0C),
+    sheet: Color(0xFF121212),
     surface: Color(0xFF19191A),
     field: Color(0xFF1A1A1D),
     fieldSel: Color(0xFF242427),
@@ -54,14 +56,17 @@ class PaletteData {
     isLight: true,
     bg: Color(0xFFEDEDF1),
     bgDeep: Color(0xFFFFFFFF),
+    // Sheets sit slightly darker than the page so the white fields inside
+    // them stand out clearly.
+    sheet: Color(0xFFE8E8EE),
     surface: Color(0xFFFFFFFF),
-    field: Color(0xFFF0F0F3),
-    fieldSel: Color(0xFFE6E6EA),
-    raised: Color(0xFFEBEBEF),
-    line: Color(0xFFE2E2E7),
-    text: Color(0xFF111113),
-    textSec: Color(0xFF6B6B73),
-    textDim: Color(0xFF9A9AA3),
+    field: Color(0xFFFFFFFF),
+    fieldSel: Color(0xFFDCDCE3),
+    raised: Color(0xFFE2E2E8),
+    line: Color(0xFFD9D9E0),
+    text: Color(0xFF0E0E10),
+    textSec: Color(0xFF58585F),
+    textDim: Color(0xFF85858E),
     onAccent: Color(0xFFFFFFFF),
     red: Color(0xFFE5484D),
     yellow: Color(0xFFD99A00),
@@ -83,6 +88,7 @@ abstract final class P {
 
   static Color get bg => current.bg;
   static Color get bgDeep => current.bgDeep;
+  static Color get sheet => current.sheet;
   static Color get surface => current.surface;
   static Color get field => current.field;
   static Color get fieldSel => current.fieldSel;

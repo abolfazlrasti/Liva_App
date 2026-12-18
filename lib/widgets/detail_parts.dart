@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/settings/app_settings.dart';
 import '../core/theme/palette.dart';
 import 'glass_panel.dart' show radiusFor;
+import 'liva_icons.dart';
 
 /// Page frame of the detail pages (Activity details, Deadline details):
 /// round back button + title on top, scrolling content, actions at the
@@ -62,10 +63,10 @@ class DetailScaffold extends StatelessWidget {
                             side: BorderSide(color: P.ov(0.08)),
                           ),
                         ),
-                        icon: Icon(
+                        icon: LivaIconView(
                           isFa
-                              ? Icons.chevron_right_rounded
-                              : Icons.chevron_left_rounded,
+                              ? LivaIcons.chevronRight
+                              : LivaIcons.chevronLeft,
                         ),
                       ),
                     ),
@@ -96,7 +97,7 @@ class DetailScaffold extends StatelessWidget {
 
 /// Card at the top: icon + title and a big status line (days left, ...).
 class DetailSummary extends StatelessWidget {
-  final IconData icon;
+  final LivaIcon icon;
   final String title;
   final String? headline;
   final bool urgent;
@@ -130,7 +131,7 @@ class DetailSummary extends StatelessWidget {
                   color: P.raised,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: P.text, size: 22),
+                child: LivaIconView(icon, color: P.text, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -323,7 +324,7 @@ class DetailActions extends StatelessWidget {
             Expanded(
               child: _ActionButton(
                 label: editLabel,
-                icon: Icons.edit_outlined,
+                icon: LivaIcons.edit,
                 color: P.surface,
                 foreground: P.text,
                 onTap: onEdit,
@@ -333,7 +334,7 @@ class DetailActions extends StatelessWidget {
             Expanded(
               child: _ActionButton(
                 label: deleteLabel,
-                icon: Icons.delete_outline_rounded,
+                icon: LivaIcons.trash,
                 color: P.red.withValues(alpha: 0.16),
                 foreground: P.red,
                 onTap: onDelete,
@@ -348,7 +349,7 @@ class DetailActions extends StatelessWidget {
 
 class _ActionButton extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final LivaIcon icon;
   final Color color;
   final Color foreground;
   final VoidCallback onTap;
@@ -374,7 +375,7 @@ class _ActionButton extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 20, color: foreground),
+              LivaIconView(icon, size: 20, color: foreground),
               const SizedBox(width: 8),
               Text(
                 label,

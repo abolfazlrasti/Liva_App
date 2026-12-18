@@ -14,6 +14,7 @@ class StyleView extends StatelessWidget {
             fontSize: 26,
             fontWeight: FontWeight.bold,
             fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
           ),
         ),
       ),

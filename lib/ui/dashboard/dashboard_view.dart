@@ -1,8 +1,7 @@
 
 import 'package:flutter/services.dart';
-import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/utils/format.dart';
 import '../../core/utils/layout.dart';
@@ -11,11 +10,12 @@ import '../../data/stores/deadline_store.dart';
 import '../../widgets/blur_header.dart';
 import '../../widgets/collapsible_header.dart';
 import 'dashboard_data.dart';
+import '../../core/settings/fx.dart';
 import '../../core/theme/palette.dart';
 import '../../core/l10n/strings.dart';
 import '../../widgets/empty_state.dart';
 import '../daily/add_page.dart';
-import '../../core/settings/app_settings.dart';
+import '../../widgets/liva_icons.dart';
 
 class _C {
   static Color get bg => P.bg;
@@ -36,8 +36,8 @@ TextStyle _t(
   double? height,
 }) {
   return TextStyle(
-    fontFamily: AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
-    fontFamilyFallback: const ['Vazirmatn', 'inter'],
+    fontFamily: 'inter',
+    fontFamilyFallback: const ['Vazirmatn'],
     fontSize: size,
     fontWeight: weight,
     color: color ?? _C.text,
@@ -151,7 +151,7 @@ class _DashboardViewState extends State<DashboardView> {
                       bottom: kNavBarSpace + media.viewPadding.bottom,
                     ),
                     child: EmptyState(
-                      icon: Icons.space_dashboard_outlined,
+                      icon: LivaIcons.dashboard,
                       title: tr('empty_overview_title'),
                       subtitle: tr('empty_overview_sub'),
                       actionLabel: tr('now_activity'),
@@ -380,7 +380,7 @@ class _DashboardViewState extends State<DashboardView> {
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(2, 12, 14, 12),
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
+                    duration: Fx.d(180),
                     curve: Curves.easeOut,
                     width: 25,
                     height: 25,
@@ -395,8 +395,8 @@ class _DashboardViewState extends State<DashboardView> {
                       ),
                     ),
                     child: task.done
-                        ? Icon(
-                            Icons.check_rounded,
+                        ? LivaIconView(
+                            LivaIcons.check,
                             size: 17,
                             color: P.onAccent,
                           )
@@ -640,27 +640,7 @@ class XStyleHeader extends StatelessWidget {
     required this.child,
   });
 
+  // Same one-piece glass header as every other page.
   @override
-  Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: 12,
-          sigmaY: 12,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: P.bg.withValues(alpha: 0.8),
-            border: Border(
-              bottom: BorderSide(
-                color: P.ov(0.07),
-                width: 0.6,
-              ),
-            ),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => BlurHeader(child: child);
 }

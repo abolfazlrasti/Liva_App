@@ -1,6 +1,8 @@
+import '../../core/settings/fx.dart';
 import 'package:flutter/services.dart';
+import 'package:liva/widgets/liva_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/utils/format.dart';
 import '../../data/stores/deadline_store.dart';
@@ -63,7 +65,6 @@ class DeadlineSheet extends StatefulWidget {
 }
 
 class _DeadlineSheetState extends State<DeadlineSheet> {
-  static const _edge = 12.0;
 
   final _formKey = GlobalKey<FormState>();
   final _titleCtrl = TextEditingController();
@@ -75,7 +76,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
 
   late Jalali _date;
   TimeOfDay? _time;
-  DeadlineCategory _category = DeadlineCategory.other;
+  final _categoryCtrl = TextEditingController();
   DeadlineRepeat _repeat = DeadlineRepeat.none;
   DeadlineAlert _alert = DeadlineAlert.none;
 
@@ -90,7 +91,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
       _titleCtrl.text = d.title;
       _noteCtrl.text = d.note;
       _time = d.time;
-      _category = d.category;
+      _categoryCtrl.text = d.category;
       _repeat = d.repeat;
       _alert = d.alert;
       if (d.amount != null) {
@@ -109,6 +110,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
     _titleCtrl.dispose();
     _amountCtrl.dispose();
     _noteCtrl.dispose();
+    _categoryCtrl.dispose();
     super.dispose();
   }
 
@@ -144,19 +146,6 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
     });
   }
 
-  Future<void> _chooseCategory() async {
-    final v = await showGlassOptions<DeadlineCategory>(
-      context: context,
-      title: tr('category'),
-      subtitle: tr('deadline_category_sub'),
-      values: DeadlineCategory.values,
-      selected: _category,
-      label: (c) => c.label,
-      leading: (c) => Icon(c.icon, color: P.text, size: 22),
-    );
-    if (v != null && mounted) setState(() => _category = v);
-  }
-
   Future<void> _chooseAlert() async {
     final v = await showGlassOptions<DeadlineAlert>(
       context: context,
@@ -165,8 +154,8 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
       values: DeadlineAlert.values,
       selected: _alert,
       label: (a) => a.label,
-      leading: (a) => Icon(
-        a == DeadlineAlert.none ? Icons.alarm_off_rounded : Icons.alarm_rounded,
+      leading: (a) => LivaIconView(
+        a == DeadlineAlert.none ? LivaIcons.alarmOff : LivaIcons.alarm,
         color: P.text,
         size: 22,
       ),
@@ -206,7 +195,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
       store.update(
         widget.deadline!,
         title: title,
-        category: _category,
+        category: _categoryCtrl.text,
         date: _date,
         time: _time,
         amount: amount,
@@ -217,7 +206,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
     } else {
       store.add(
         title: title,
-        category: _category,
+        category: _categoryCtrl.text,
         date: _date,
         time: _time,
         amount: amount,
@@ -229,6 +218,63 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
 
     HapticFeedback.lightImpact();
     Navigator.pop(context);
+  }
+
+  // ---------- category (made by the user) ----------
+
+  Widget _categoryField() {
+    final mine = DeadlineStore.instance.categories;
+    final typed = _categoryCtrl.text.trim();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          controller: _categoryCtrl,
+          cursorColor: P.text,
+          style: TextStyle(color: P.text, fontSize: 16),
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          decoration: formInput(tr('deadline_category_hint')),
+        ),
+        if (mine.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final c in mine)
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() => _categoryCtrl.text = c);
+                  },
+                  child: AnimatedContainer(
+                    duration: Fx.d(150),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 13,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c == typed ? P.text : P.field,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Text(
+                      c,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: c == typed ? P.onAccent : P.text,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
   }
 
   // ---------- build ----------
@@ -258,16 +304,8 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
             ),
             const SizedBox(height: 14),
             FormRow(
-              label: tr('category'),
-              value: _category.label,
-              valueIcon: Icon(_category.icon, size: 18, color: P.textSec),
-              last: false,
-              onTap: _chooseCategory,
-            ),
-            FormRow(
               label: tr('due_date'),
               value: dateValue,
-              first: false,
               last: false,
               onTap: () => _openPicker(startAtTime: false),
             ),
@@ -283,8 +321,8 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
                       behavior: HitTestBehavior.opaque,
                       child: Padding(
                         padding: const EdgeInsets.all(2),
-                        child: Icon(
-                          Icons.close_rounded,
+                        child: LivaIconView(
+                          LivaIcons.close,
                           size: 20,
                           color: P.textSec,
                         ),
@@ -292,6 +330,8 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
                     )
                   : null,
             ),
+            const SizedBox(height: 14),
+            _categoryField(),
             const SizedBox(height: 14),
             TextFormField(
               controller: _amountCtrl,

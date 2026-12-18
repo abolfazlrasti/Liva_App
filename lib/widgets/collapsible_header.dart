@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Wrap a page body with [HeaderCollapse] and its top bar with
@@ -15,6 +16,10 @@ class HeaderCollapse extends StatefulWidget {
 class _HeaderCollapseState extends State<HeaderCollapse>
     with SingleTickerProviderStateMixin {
   static const double _range = 80; // px of scrolling for a full hide
+
+  /// Current scroll offset of the page body (0 = at the very top). The glass
+  /// of [BlurHeader] fades in with it, like the iOS large-title bar.
+  final ValueNotifier<double> _scrollY = ValueNotifier<double>(0);
   late final AnimationController _hide = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 180),
@@ -22,12 +27,16 @@ class _HeaderCollapseState extends State<HeaderCollapse>
 
   @override
   void dispose() {
+    _scrollY.dispose();
     _hide.dispose();
     super.dispose();
   }
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.vertical) return false;
+
+    final y = n.metrics.pixels < 0 ? 0.0 : n.metrics.pixels;
+    if (_scrollY.value != y) _scrollY.value = y;
 
     if (n is ScrollUpdateNotification) {
       final m = n.metrics;
@@ -51,6 +60,7 @@ class _HeaderCollapseState extends State<HeaderCollapse>
   Widget build(BuildContext context) {
     return _HeaderScope(
       hide: _hide,
+      scrollY: _scrollY,
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScroll,
         child: widget.child,
@@ -59,16 +69,28 @@ class _HeaderCollapseState extends State<HeaderCollapse>
   }
 }
 
+/// Read access to the page's scroll offset (null when the page has no
+/// [HeaderCollapse]).
+abstract final class HeaderScroll {
+  static ValueListenable<double>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_HeaderScope>()?.scrollY;
+}
+
 class _HeaderScope extends InheritedWidget {
   final Animation<double> hide;
+  final ValueListenable<double> scrollY;
 
-  const _HeaderScope({required this.hide, required super.child});
+  const _HeaderScope({
+    required this.hide,
+    required this.scrollY,
+    required super.child,
+  });
 
   static Animation<double>? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_HeaderScope>()?.hide;
 
   @override
-  bool updateShouldNotify(_HeaderScope old) => hide != old.hide;
+  bool updateShouldNotify(_HeaderScope old) => hide != old.hide || scrollY != old.scrollY;
 }
 
 class CollapsibleHeader extends StatelessWidget {

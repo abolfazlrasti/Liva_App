@@ -1,8 +1,9 @@
+import '../../core/settings/fx.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/navigation/page_actions.dart';
 import '../../core/utils/layout.dart';
@@ -20,6 +21,7 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/swipe_tile.dart';
 import '../../widgets/undo_snackbar.dart';
 import '../../core/utils/format.dart' show jMonth, jWeekday;
+import '../../widgets/liva_icons.dart';
 
 
 Jalali _monthStart(Jalali j) => Jalali(j.year, j.month, 1);
@@ -272,7 +274,8 @@ class _MoneyviewState extends State<Moneyview> {
                     Text(
                       tr('money'),
                       style: TextStyle(
-                        fontFamily: AppSettings.instance.isFa ? 'Vazirmatn' : 'inter',
+                        fontFamily: 'inter',
+fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
                         color: P.text,
@@ -313,32 +316,36 @@ class _MoneyviewState extends State<Moneyview> {
 
   List<Widget> _transactionsTab() {
     final items = [..._all]..sort((a, b) => b.date.compareTo(a.date));
-    final rows = <Widget>[];
-    String? lastDay;
 
+    // One box per day, exactly like the shopping list: a small date label,
+    // then the day's transactions in a single rounded box with dividers.
+    final days = <(String, List<Tx>)>[];
     for (final transaction in items.take(80)) {
       final date = transaction.jalali;
       final dayLabel =
           '${jWeekday(date)}${AppSettings.instance.isFa ? '،' : ','} ${fa(date.day)} ${jMonth(date)}';
-
-      if (dayLabel != lastDay) {
-        rows.add(
-          Padding(
-            padding: EdgeInsets.only(
-              top: lastDay == null ? 0 : 20,
-              bottom: 8,
-              right: 2,
-            ),
-            child: Text(
-              dayLabel,
-              style: t(12, w: FontWeight.w600, color: C.muted),
-            ),
-          ),
-        );
-        lastDay = dayLabel;
+      if (days.isEmpty || days.last.$1 != dayLabel) {
+        days.add((dayLabel, <Tx>[]));
       }
+      days.last.$2.add(transaction);
+    }
 
-      rows.add(_tile(transaction));
+    final rows = <Widget>[];
+    for (var d = 0; d < days.length; d++) {
+      rows.add(
+        Padding(
+          padding: EdgeInsetsDirectional.only(
+            top: d == 0 ? 0 : 22,
+            bottom: 8,
+            start: 4,
+          ),
+          child: Text(
+            days[d].$1,
+            style: t(12, w: FontWeight.w600, color: C.muted),
+          ),
+        ),
+      );
+      rows.add(_dayBox(days[d].$2));
     }
 
     if (rows.isEmpty) {
@@ -346,7 +353,7 @@ class _MoneyviewState extends State<Moneyview> {
         SizedBox(
           height: 420,
           child: EmptyState(
-            icon: Icons.receipt_long_rounded,
+            icon: LivaIcons.receipt,
             title: tr('empty_money_title'),
             subtitle: tr('empty_money_sub'),
             actionLabel: tr('empty_money_action'),
@@ -363,66 +370,62 @@ class _MoneyviewState extends State<Moneyview> {
     ];
   }
 
+  /// Centered balance, no card: label, a big amount whose last digits are
+  /// dimmed, and a soft pill with this month's income / expenses and the
+  /// show / hide button.
   Widget _balanceCard() {
     final thisMonth = _all.where((x) => _inMonth(x, Jalali.now()));
 
     String amount(double value) => _hidden ? '••••••' : grouped(value);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 19, 20, 18),
-      decoration: BoxDecoration(
-        color: C.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: C.border.withValues(alpha: 0.7)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(tr('total_balance'), style: t(13, color: C.muted)),
-              const Spacer(),
-              Material(
-                color: C.raised,
-                shape: const CircleBorder(),
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _hidden = !_hidden);
-                  },
-                  child: SizedBox(
-                    width: 34,
-                    height: 34,
-                    child: Icon(
-                      _hidden
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 18,
-                      color: C.muted,
+    final sep = AppSettings.instance.isFa ? '٬' : ',';
+    final digits = grouped(_balance);
+    final cut = digits.lastIndexOf(sep);
+    final head = cut <= 0 ? digits : digits.substring(0, cut);
+    final tail = cut <= 0 ? '' : digits.substring(cut);
+    final bigStyle = t(46, w: FontWeight.w800);
+
+    return Column(
+      children: [
+        const SizedBox(height: 6),
+        Text(tr('total_balance'), style: t(14, color: C.muted)),
+        const SizedBox(height: 10),
+        AnimatedSwitcher(
+          duration: Fx.d(220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: _hidden
+              ? Text('••••••••', key: const ValueKey('hidden'), style: bigStyle)
+              : FittedBox(
+                  key: const ValueKey('shown'),
+                  fit: BoxFit.scaleDown,
+                  child: Text.rich(
+                    TextSpan(
+                      style: bigStyle,
+                      children: [
+                        if (_balance < 0) const TextSpan(text: '−'),
+                        TextSpan(text: head),
+                        TextSpan(
+                          text: tail,
+                          style: bigStyle.copyWith(color: C.muted),
+                        ),
+                      ],
                     ),
+                    maxLines: 1,
                   ),
                 ),
-              ),
-            ],
+        ),
+        const SizedBox(height: 4),
+        // The currency sits under the amount (both languages).
+        Text(tr('toman'), style: t(16, w: FontWeight.w600, color: C.muted)),
+        const SizedBox(height: 22),
+        Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 9, 9, 9),
+          decoration: BoxDecoration(
+            color: C.surface,
+            borderRadius: BorderRadius.circular(26),
           ),
-          const SizedBox(height: 10),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 220),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: Text(
-              _hidden ? '••••••••' : toman(_balance),
-              key: ValueKey(_hidden),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t(28, w: FontWeight.w700),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Container(height: 1, color: C.border),
-          const SizedBox(height: 15),
-          Row(
+          child: Row(
             children: [
               _miniStat(
                 tr('income_month'),
@@ -431,7 +434,7 @@ class _MoneyviewState extends State<Moneyview> {
               ),
               Container(
                 width: 1,
-                height: 34,
+                height: 32,
                 margin: const EdgeInsets.symmetric(horizontal: 14),
                 color: C.border,
               ),
@@ -440,10 +443,31 @@ class _MoneyviewState extends State<Moneyview> {
                 amount(_sum(thisMonth, Kind.expense)),
                 C.red,
               ),
+              const SizedBox(width: 12),
+              Material(
+                color: P.text,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _hidden = !_hidden);
+                  },
+                  child: SizedBox(
+                    width: 48,
+                    height: 44,
+                    child: LivaIconView(
+                      _hidden ? LivaIcons.eyeOff : LivaIcons.eye,
+                      size: 20,
+                      color: P.onAccent,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -465,6 +489,10 @@ class _MoneyviewState extends State<Moneyview> {
     );
   }
 
+  Widget _dayBox(List<Tx> list) {
+    return GroupedColumn(children: [for (final tx in list) _tile(tx)]);
+  }
+
   Widget _tile(Tx transaction) {
     final category = catOf(transaction.kind, transaction.category);
     final isIncome = transaction.kind == Kind.income;
@@ -473,27 +501,27 @@ class _MoneyviewState extends State<Moneyview> {
     return SwipeTile(
       key: ValueKey(transaction.id),
       id: transaction.id,
-      radius: 15,
+      radius: 0,
       animateRemoval: true,
       onDelete: () => _remove(transaction),
       child: Material(
-        color: Colors.transparent,
+        color: C.surface,
         child: InkWell(
           onTap: () => _openSheet(edit: transaction),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
+            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
             child: Row(
               children: [
                 Container(
                   width: 43,
                   height: 43,
                   decoration: BoxDecoration(
-                    color: C.surface,
+                    color: transaction.kind.color.withValues(alpha: 0.13),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(
+                  child: LivaIconView(
                     category.icon,
-                    size: 19,
+                    size: 20,
                     color: transaction.kind.color,
                   ),
                 ),
@@ -523,7 +551,7 @@ class _MoneyviewState extends State<Moneyview> {
                   '${isIncome ? '+' : '−'}${grouped(transaction.amount)}',
                   maxLines: 1,
                   style: t(
-                    13,
+                    13.5,
                     w: FontWeight.w600,
                     color: isIncome ? C.green : C.text,
                   ),
@@ -585,7 +613,7 @@ class _MoneyviewState extends State<Moneyview> {
       Panel(
         child: sorted.isEmpty
             ? _empty(
-                Icons.pie_chart_outline_rounded,
+                LivaIcons.pieChart,
                 tr('no_data_month'),
                 tr('add_tx_for_report'),
               )
@@ -627,7 +655,7 @@ class _MoneyviewState extends State<Moneyview> {
         IconButton(
           onPressed: () => _shiftMonth(-1),
           style: buttonStyle(true),
-          icon: Icon(AppSettings.instance.isFa ? Icons.chevron_right_rounded : Icons.chevron_left_rounded),
+          icon: LivaIconView(AppSettings.instance.isFa ? LivaIcons.chevronRight : LivaIcons.chevronLeft),
         ),
         Expanded(
           child: Column(
@@ -648,7 +676,7 @@ class _MoneyviewState extends State<Moneyview> {
         IconButton(
           onPressed: isCurrentMonth ? null : () => _shiftMonth(1),
           style: buttonStyle(!isCurrentMonth),
-          icon: Icon(AppSettings.instance.isFa ? Icons.chevron_left_rounded : Icons.chevron_right_rounded),
+          icon: LivaIconView(AppSettings.instance.isFa ? LivaIcons.chevronLeft : LivaIcons.chevronRight),
         ),
       ],
     );
@@ -677,7 +705,7 @@ class _MoneyviewState extends State<Moneyview> {
                   ),
                   const SizedBox(height: 7),
                   AnimatedContainer(
-                    duration: const Duration(milliseconds: 320),
+                    duration: Fx.d(320),
                     curve: Curves.easeOutCubic,
                     height: 5 + (peak == 0 ? 0 : weeks[index] / peak * 82),
                     margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -730,7 +758,7 @@ class _MoneyviewState extends State<Moneyview> {
                   color: C.surface,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
+                child: LivaIconView(
                   category.icon,
                   size: 17,
                   color: _kind.color,
@@ -770,13 +798,13 @@ class _MoneyviewState extends State<Moneyview> {
     );
   }
 
-  Widget _empty(IconData icon, String title, String hint) {
+  Widget _empty(LivaIcon icon, String title, String hint) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 16),
       child: Center(
         child: Column(
           children: [
-            Icon(icon, size: 30, color: C.muted),
+            LivaIconView(icon, size: 30, color: C.muted),
             const SizedBox(height: 12),
             Text(
               title,

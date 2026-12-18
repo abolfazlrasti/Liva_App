@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shamsi_date/shamsi_date.dart';
+import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/settings/app_settings.dart';
@@ -73,6 +73,49 @@ Future<bool> deleteActivity(
       context,
       message: tr('activity_deleted'),
       onUndo: () => store.restoreEntries(removed),
+    );
+  }
+  return true;
+}
+
+/// Asks, then deletes a collection together with all of its activities
+/// (with undo). Returns true when deleted.
+Future<bool> deleteCollection(
+  BuildContext context,
+  DailyCollection collection,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => Directionality(
+      textDirection: AppSettings.instance.direction,
+      child: AlertDialog(
+        title: Text(tr('delete_collection')),
+        content: Text(tr('delete_collection_body')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tr('cancel'), style: TextStyle(color: P.textSec)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('delete'), style: TextStyle(color: P.red)),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return false;
+
+  final store = DailyStore.instance;
+  final removed = store.collectionEntries(collection.id);
+  store.removeCollection(collection.id);
+  HapticFeedback.mediumImpact();
+
+  if (context.mounted) {
+    showUndoSnack(
+      context,
+      message: tr('collection_deleted'),
+      onUndo: () => store.restoreCollection(collection, removed),
     );
   }
   return true;

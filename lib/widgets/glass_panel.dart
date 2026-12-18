@@ -2,7 +2,9 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../core/settings/fx.dart';
 import '../core/theme/palette.dart';
+import 'glass_filter.dart';
 
 /// Android 17 style frosted glass: blur + a little saturation boost on what
 /// is behind, a translucent tint and a thin edge. Used by the bottom bar,
@@ -19,36 +21,46 @@ class GlassPanel extends StatelessWidget {
     required this.child,
   });
 
-  static const List<double> _saturate = [
-    1.47244, -0.42912, -0.04332, 0, 0, //
-    -0.12756, 1.17088, -0.04332, 0, 0, //
-    -0.12756, -0.42912, 1.55668, 0, 0, //
-    0, 0, 0, 1, 0,
-  ];
-
-  static final ImageFilter _filter = ImageFilter.compose(
-    outer: const ColorFilter.matrix(_saturate),
-    inner: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.mirror),
-  );
+  static final ImageFilter _filter = GlassFilter.blur(28, saturation: 1.7);
 
   @override
   Widget build(BuildContext context) {
     final br = borderRadius ?? BorderRadius.circular(radius);
-    final panel = ClipRRect(
-      borderRadius: br,
-      child: BackdropFilter(
-        filter: _filter,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: br,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [P.glassTop, P.glassBottom],
+
+    // Glass off: a plain solid surface with a thin edge (no blur, no shadow).
+    if (!Fx.glass) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: P.surface,
+          borderRadius: br,
+          border: Border.all(color: P.glassBorder, width: 0.8),
+        ),
+        child: ClipRRect(borderRadius: br, child: child),
+      );
+    }
+
+    final panel = CustomPaint(
+      foregroundPainter: GlassRimPainter(
+        br.topLeft.x,
+        P.light ? Colors.white.withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.26),
+        P.light ? Colors.black.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.06),
+        P.light ? Colors.black.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.32),
+      ),
+      child: ClipRRect(
+        borderRadius: br,
+        child: BackdropFilter(
+          filter: _filter,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: br,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [P.glassTop, P.glassBottom],
+              ),
             ),
-            border: Border.all(color: P.glassBorder, width: 0.8),
+            child: child,
           ),
-          child: child,
         ),
       ),
     );
@@ -82,7 +94,7 @@ class SurfacePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(color: P.bg, borderRadius: radius),
+      decoration: BoxDecoration(color: P.sheet, borderRadius: radius),
       child: ClipRRect(borderRadius: radius, child: child),
     );
   }
@@ -93,3 +105,18 @@ BorderRadius radiusFor(bool first, bool last) => BorderRadius.vertical(
   top: Radius.circular(first ? 20 : 4),
   bottom: Radius.circular(last ? 20 : 4),
 );
+
+/// `BackdropFilter` that falls back to a solid sheet colour when the glass
+/// effect is off. Use it for full-page glass backgrounds.
+class FxBackdrop extends StatelessWidget {
+  final ImageFilter filter;
+  final Widget child;
+
+  const FxBackdrop({super.key, required this.filter, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!Fx.glass) return ColoredBox(color: P.sheet, child: child);
+    return BackdropFilter(filter: filter, child: child);
+  }
+}

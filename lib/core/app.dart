@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../routes/routes.dart';
 import '../ui/navigation/navigation_bar.dart';
 import '../ui/welcome/welcome_view.dart';
-import 'services/notification_service.dart';
+import 'notifications/notifications.dart';
 import 'settings/app_settings.dart';
 import 'theme/app_theme.dart';
 import 'theme/palette.dart';
@@ -16,16 +16,24 @@ class LivaApp extends StatefulWidget {
   State<LivaApp> createState() => _LivaAppState();
 }
 
-class _LivaAppState extends State<LivaApp> {
+class _LivaAppState extends State<LivaApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Ask for notification / alarm permission after the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (AppSettings.instance.notificationsEnabled) {
-        NotificationService.instance.requestPermissions();
+        Notifications.instance.requestPermissions();
       }
     });
+  }
+
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
