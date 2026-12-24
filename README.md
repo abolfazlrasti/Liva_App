@@ -1,11 +1,6 @@
 <div align="center">
 
-<img
-  src="assets/images/icon-2.png"
-  width="140"
-  alt="لوگوی لیوا"
-  style="border-radius: 24px;"
->
+<img src="assets/images/icon-2.png" width="140" alt="لوگوی لیوا" style="border-radius: 32;">
 
 </div>
 <div align="center">
