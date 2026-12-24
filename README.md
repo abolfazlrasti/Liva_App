@@ -1,12 +1,6 @@
 <div align="center">
 
-<img src="assets/images/logo.png" width="140" alt="لوگوی لیوا">
-
-# لیوا (Liva)
-
-### زندگی‌ات را منظم کن؛ روزبه‌روز بهتر زندگی کن.
-
-یک اپلیکیشن متن‌باز برای مدیریت زندگی شخصی و برنامه‌ریزی روزانه.
+<img src="assets/images/icon-2.png" width="140" alt="لوگوی لیوا">
 
 </div>
 <div align="center">
