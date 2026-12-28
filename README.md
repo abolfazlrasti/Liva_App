@@ -1,10 +1,3 @@
-<div align="center">
-
-<img src="assets/images/icon-2.png" width="140" alt="لوگوی لیوا">
-
-</div>
-<div align="center"><div align="center">
-
 <img src="assets/images/icon-2.png" width="160" alt="لوگوی لیوا">
 
 # 💚 لیوا (Liva)
