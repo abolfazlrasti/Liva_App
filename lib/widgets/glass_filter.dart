@@ -1,8 +1,5 @@
 import 'dart:ui';
 
-import 'package:material_ui/material_ui.dart'
-    show Alignment, CustomPainter, LinearGradient;
-
 /// The one blur used by every glass surface in the app.
 ///
 /// What makes it look "expensive" rather than a flat grey smear:
@@ -25,6 +22,10 @@ abstract final class GlassFilter {
     ]);
   }
 
+  /// The app-wide material: wide diffusion with a restrained colour lift, so
+  /// colours stay alive without glowing. One cached instance for all surfaces.
+  static final ImageFilter surface = blur(30, saturation: 1.4);
+
   /// A cached blur + saturation filter.
   static ImageFilter blur(double sigma, {double saturation = 1.7}) {
     final key = (sigma * 10).round() * 1000 + (saturation * 100).round();
@@ -40,56 +41,4 @@ abstract final class GlassFilter {
       ),
     );
   }
-
-  static final Map<int, ImageFilter> _softCache = {};
-
-  /// Blur without colour change (for the thin soft-fade strips).
-  static ImageFilter soft(double sigma) => _softCache.putIfAbsent(
-    (sigma * 10).round(),
-    () => ImageFilter.blur(
-      sigmaX: sigma,
-      sigmaY: sigma,
-      tileMode: TileMode.mirror,
-    ),
-  );
-}
-
-/// The 1px edge of a glass surface, like iOS 27: a brighter specular
-/// highlight on the top edge and a slightly darker edge at the bottom, so the
-/// glass reads as a thin physical sheet.
-class GlassRimPainter extends CustomPainter {
-  final double radius;
-  final Color top;
-  final Color mid;
-  final Color bottom;
-
-  const GlassRimPainter(this.radius, this.top, this.mid, this.bottom);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.5),
-      Radius.circular(radius > 0.5 ? radius - 0.5 : 0),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [top, mid, bottom],
-          stops: const [0.0, 0.5, 1.0],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(GlassRimPainter old) =>
-      old.radius != radius ||
-      old.top != top ||
-      old.mid != mid ||
-      old.bottom != bottom;
 }

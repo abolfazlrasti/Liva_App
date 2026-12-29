@@ -72,7 +72,11 @@ class _AnimationsBody extends StatelessWidget {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: LivaIconView(LivaIcons.close, color: P.text, size: 26),
+                    icon: LivaIconView(
+                      LivaIcons.close,
+                      color: P.text,
+                      size: 26,
+                    ),
                   ),
                 ],
               ),

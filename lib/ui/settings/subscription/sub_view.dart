@@ -1,7 +1,9 @@
 import '../../../widgets/glass_panel.dart' show FxBackdrop;
+
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/theme/palette.dart';
 
 abstract final class _C {

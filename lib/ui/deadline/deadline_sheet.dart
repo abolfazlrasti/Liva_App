@@ -1,7 +1,10 @@
+import '../../core/voice/voice_controller.dart';
 import '../../core/settings/fx.dart';
+
 import 'package:flutter/services.dart';
 import 'package:liva/widgets/liva_icons.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/utils/format.dart';
@@ -12,7 +15,6 @@ import '../../core/theme/palette.dart';
 import '../../routes/ios_sheet.dart';
 import '../../core/l10n/strings.dart';
 import '../calendar/calendar_view.dart'; // OccasionData / OccasionType
-
 
 /// Keeps only digits (Persian / Arabic digits are converted) and groups them
 /// by thousands while typing: 10000000 -> 10,000,000
@@ -53,7 +55,11 @@ class DeadlineSheet extends StatefulWidget {
   /// When set, the sheet edits this deadline instead of creating a new one.
   final Deadline? deadline;
 
-  const DeadlineSheet({super.key, this.deadline});
+  /// Filled from a voice card; [onSaved] removes that card.
+  final VoiceDraft? voice;
+  final VoidCallback? onSaved;
+
+  const DeadlineSheet({super.key, this.deadline, this.voice, this.onSaved});
 
   /// Slides up from the bottom, like the Daily "New Page" sheet.
   static Future<void> open(BuildContext context, {Deadline? deadline}) {
@@ -65,7 +71,6 @@ class DeadlineSheet extends StatefulWidget {
 }
 
 class _DeadlineSheetState extends State<DeadlineSheet> {
-
   final _formKey = GlobalKey<FormState>();
   final _titleCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
@@ -87,6 +92,27 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
     super.initState();
     final d = widget.deadline;
     _date = d?.date ?? _today;
+    final v = widget.voice;
+    if (v != null) {
+      final m = v.item.minutes;
+      _titleCtrl.text = v.item.title;
+      _date = v.date;
+      if (m != null) _time = TimeOfDay(hour: m ~/ 60, minute: m % 60);
+      _repeat = DeadlineRepeat.values[v.item.repeat];
+      _alert = switch (v.item.remind) {
+        0 => DeadlineAlert.none,
+        4 => DeadlineAlert.hour1,
+        _ => DeadlineAlert.atTime,
+      };
+      if (v.item.amount != null) {
+        _amountCtrl.text = _ThousandsFormatter()
+            .formatEditUpdate(
+              TextEditingValue.empty,
+              TextEditingValue(text: '${v.item.amount}'),
+            )
+            .text;
+      }
+    }
     if (d != null) {
       _titleCtrl.text = d.title;
       _noteCtrl.text = d.note;
@@ -185,9 +211,8 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
 
     final title = _titleCtrl.text.trim();
     final note = _noteCtrl.text.trim();
-    final digits = _ThousandsFormatter.toLatin(
-      _amountCtrl.text,
-    ).replaceAll(RegExp(r'[^0-9]'), '');
+    final digits = _ThousandsFormatter.toLatin(_amountCtrl.text)
+        .replaceAll(RegExp(r'[^0-9]'), '');
     final amount = digits.isEmpty ? null : int.tryParse(digits);
     final store = DeadlineStore.instance;
 
@@ -216,6 +241,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
       );
     }
 
+    widget.onSaved?.call();
     HapticFeedback.lightImpact();
     Navigator.pop(context);
   }
@@ -339,10 +365,7 @@ class _DeadlineSheetState extends State<DeadlineSheet> {
               keyboardType: TextInputType.number,
               inputFormatters: [_ThousandsFormatter()],
               style: TextStyle(color: P.text, fontSize: 16),
-              decoration: formInput(
-                tr('amount_optional'),
-                suffix: tr('toman'),
-              ),
+              decoration: formInput(tr('amount_optional'), suffix: tr('toman')),
             ),
             const SizedBox(height: 14),
             FormRow(

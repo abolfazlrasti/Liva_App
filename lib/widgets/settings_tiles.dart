@@ -97,65 +97,65 @@ class SettingsTile extends StatelessWidget {
     return Opacity(
       opacity: row.dimmed ? 0.45 : 1,
       child: Material(
-      color: P.surface,
-      borderRadius: radius,
-      child: InkWell(
+        color: P.surface,
         borderRadius: radius,
-        onTap: row.onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: Row(
-              children: [
-                LivaIconView(row.icon, size: 22, color: P.textSec),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        row.title,
-                        style: TextStyle(
-                          color: P.text,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (row.subtitle != null) ...[
-                        const SizedBox(height: 2),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: row.onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  LivaIconView(row.icon, size: 22, color: P.textSec),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          row.subtitle!,
+                          row.title,
                           style: TextStyle(
-                            color: P.textSec,
-                            fontSize: 12.5,
-                            height: 1.35,
+                            color: P.text,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
+                        if (row.subtitle != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            row.subtitle!,
+                            style: TextStyle(
+                              color: P.textSec,
+                              fontSize: 12.5,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (row.value != null) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    row.value!,
-                    style: TextStyle(color: P.textSec, fontSize: 15),
-                  ),
+                  if (row.value != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      row.value!,
+                      style: TextStyle(color: P.textSec, fontSize: 15),
+                    ),
+                  ],
+                  if (row.trailing != null) ...[
+                    const SizedBox(width: 8),
+                    row.trailing!,
+                  ] else if (row.onTap != null && row.value != null ||
+                      (row.onTap != null && row.subtitle == null)) ...[
+                    const SizedBox(width: 4),
+                    LivaIconView(chevron, size: 22, color: P.textDim),
+                  ],
                 ],
-                if (row.trailing != null) ...[
-                  const SizedBox(width: 8),
-                  row.trailing!,
-                ] else if (row.onTap != null && row.value != null ||
-                    (row.onTap != null && row.subtitle == null)) ...[
-                  const SizedBox(width: 4),
-                  LivaIconView(chevron, size: 22, color: P.textDim),
-                ],
-              ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

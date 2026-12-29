@@ -12,11 +12,17 @@ import 'liva_icons.dart';
 class GroupSlot extends InheritedWidget {
   final bool first;
   final bool last;
+  final int index;
+
+  /// The row of this group that is being pulled right now, if any.
+  final ValueNotifier<GroupPull?> pull;
 
   const GroupSlot({
     super.key,
     required this.first,
     required this.last,
+    required this.index,
+    required this.pull,
     required super.child,
   });
 
@@ -25,11 +31,15 @@ class GroupSlot extends InheritedWidget {
 
   @override
   bool updateShouldNotify(GroupSlot old) =>
-      first != old.first || last != old.last;
+      first != old.first || last != old.last || index != old.index;
 }
 
+/// What a pulled row tells its neighbours: how far it drags them along and
+/// how much their facing corners should round (0..1).
+typedef GroupPull = ({int index, double tug, double round});
+
 /// A column of rows that look like one grouped list.
-class GroupedColumn extends StatelessWidget {
+class GroupedColumn extends StatefulWidget {
   static const double gap = 3;
 
   final List<Widget> children;
@@ -37,13 +47,40 @@ class GroupedColumn extends StatelessWidget {
   const GroupedColumn({super.key, required this.children});
 
   @override
+  State<GroupedColumn> createState() => _GroupedColumnState();
+}
+
+class _GroupedColumnState extends State<GroupedColumn> {
+  final ValueNotifier<GroupPull?> _pull = ValueNotifier(null);
+
+  @override
+  void didUpdateWidget(GroupedColumn old) {
+    super.didUpdateWidget(old);
+    // Rows may have been removed or reordered mid-swipe.
+    if (old.children.length != widget.children.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pull.value = null;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _pull.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final children = widget.children;
     return Column(
       children: [
         for (var i = 0; i < children.length; i++)
           GroupSlot(
             first: i == 0,
             last: i == children.length - 1,
+            index: i,
+            pull: _pull,
             child: children[i],
           ),
       ],
@@ -127,6 +164,44 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
   late final AnimationController _move = AnimationController(vsync: this)
     ..addListener(_onMove);
   double _dx = 0;
+
+  // Magnetic pull: the row first sticks to its place and only stretches a
+  // little, then breaks free and catches up with the finger.
+  static const double _breakAt = 72, _stickAt = 46, _stretch = 0.22;
+  double _raw = 0;
+  bool _free = false;
+  late final AnimationController _pull = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+  )..addListener(_applyPull);
+
+  GroupSlot? _slot;
+
+  /// Every change of [_dx] goes through here so the neighbours can react.
+  void _setDx(double value) {
+    setState(() => _dx = value);
+    final slot = _slot;
+    if (slot == null) return;
+    // While stuck the neighbours are dragged along; once free they let go.
+    final held = 1 - _pull.value.clamp(0.0, 1.0);
+    slot.pull.value = value == 0
+        ? null
+        : (
+            index: slot.index,
+            tug: value * 0.35 * held,
+            round: (value.abs() / (_breakAt * _stretch * 2)).clamp(0.0, 1.0),
+          );
+  }
+
+  void _applyPull() {
+    if (!mounted || _locked) return;
+    final k = _free
+        ? Curves.easeOutBack.transform(_pull.value)
+        : Curves.easeInCubic.transform(_pull.value);
+    final stuck = _raw * _stretch;
+    _setDx(stuck + (_raw - stuck) * k);
+  }
+
   double _from = 0;
   double _to = 0;
   Curve _curve = Curves.linear;
@@ -138,6 +213,9 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
     if (old.id != widget.id) {
       _move.stop();
       _dx = 0;
+      _raw = 0;
+      _free = false;
+      _pull.value = 0;
       _locked = false;
     }
   }
@@ -145,15 +223,14 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
   @override
   void dispose() {
     _move.dispose();
+    _pull.dispose();
     _c.dispose();
     super.dispose();
   }
 
   void _onMove() {
     if (!mounted) return;
-    setState(() {
-      _dx = _from + (_to - _from) * _curve.transform(_move.value);
-    });
+    _setDx(_from + (_to - _from) * _curve.transform(_move.value));
   }
 
   Future<void> _slideTo(double target, int ms, Curve curve) {
@@ -169,35 +246,48 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
   void _dragStart(DragStartDetails _) {
     if (_locked) return;
     _move.stop();
+    _free = _dx.abs() > _stickAt;
+    _pull.value = _free ? 1 : 0;
+    _raw = _free ? _dx : _dx / _stretch;
   }
 
   void _dragUpdate(DragUpdateDetails d) {
     if (_locked) return;
     final w = _width;
-    var next = _dx + d.delta.dx;
     final min = widget.onToggle == null ? 0.0 : -w;
-    next = next.clamp(min, w).toDouble();
-    if (next != _dx) setState(() => _dx = next);
+    _raw = (_raw + d.delta.dx).clamp(min, w).toDouble();
+    if (!_free && _raw.abs() > _breakAt) {
+      _free = true;
+      HapticFeedback.mediumImpact();
+      _pull.forward();
+    } else if (_free && _raw.abs() < _stickAt) {
+      _free = false;
+      HapticFeedback.selectionClick();
+      _pull.reverse();
+    }
+    _applyPull();
   }
 
   void _dragEnd(DragEndDetails d) {
     if (_locked) return;
+    _pull.stop();
     if (_dx == 0) return;
     final dir = _dx.sign;
     final v = d.primaryVelocity ?? 0;
     final flungBack = v.abs() > _flingVelocity && v.sign != dir;
     final flung = v.abs() > _flingVelocity && v.sign == dir;
-    final opened = _dx.abs() >= _width * _openFraction;
+    final opened = _raw.abs() >= _width * _openFraction;
 
     if (!flungBack && (flung || opened)) {
       _trigger(dir);
     } else {
-      _slideTo(0, 240, Curves.easeOutCubic);
+      _slideTo(0, 380, Curves.easeOutBack);
     }
   }
 
   void _dragCancel() {
     if (_locked || _dx == 0) return;
+    _pull.stop();
     _slideTo(0, 240, Curves.easeOutCubic);
   }
 
@@ -234,49 +324,91 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
     }
   }
 
-  Widget _background({
-    required Color color,
-    required Color iconColor,
-    required LivaIcon icon,
-    required Alignment alignment,
-  }) {
+  static const double _round = 24;
+
+  /// The colour behind the row is its own rounded pill that stops short of
+  /// the card, so no corner of either is ever cut.
+  Widget _pill(double width) {
+    final delete = _dx > 0;
+    final neutral = !delete && (widget.done || widget.actionIcon != null);
+    final color = delete ? P.red : (neutral ? P.text : P.green);
+    final icon = delete
+        ? LivaIcons.trash
+        : widget.actionIcon ?? (widget.done ? LivaIcons.undo : LivaIcons.check);
+    final armed =
+        _raw.abs() >= MediaQuery.sizeOf(context).width * _openFraction;
     return Container(
-      color: color,
-      alignment: alignment,
-      padding: const EdgeInsets.symmetric(horizontal: 22),
-      child: LivaIconView(icon, color: iconColor, size: 24),
+      width: width,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: neutral ? 0.10 : 0.18),
+        borderRadius: BorderRadius.circular(_round),
+      ),
+      alignment: Alignment.center,
+      child: width < 30
+          ? null
+          : AnimatedScale(
+              scale: armed ? 1.2 : 1,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutBack,
+              child: Opacity(
+                opacity: ((width - 30) / 24).clamp(0.0, 1.0),
+                child: LivaIconView(icon, color: color, size: 24),
+              ),
+            ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final slot = GroupSlot.maybeOf(context);
+    _slot = slot;
     final radius = slot == null
         ? BorderRadius.circular(widget.radius)
         : radiusFor(slot.first, slot.last);
     final gap = slot == null
         ? widget.gap
         : (slot.last ? 0.0 : GroupedColumn.gap);
+    const round = Radius.circular(_round);
+    final pillWidth = (_dx.abs() - 6).clamp(0.0, double.infinity);
+    final loose = (_dx.abs() / (_breakAt * _stretch * 2)).clamp(0.0, 1.0);
 
-    final Widget background = _dx >= 0
-        ? _background(
-            color: P.red.withValues(alpha: 0.18),
-            iconColor: P.red,
-            icon: LivaIcons.trash,
-            alignment: Alignment.centerLeft,
-          )
-        : _background(
-            // Soft green for "done"; neutral for "undo" or a custom action.
-            color: widget.done || widget.actionIcon != null
-                ? P.ov(0.10)
-                : P.green.withValues(alpha: 0.18),
-            iconColor: widget.done || widget.actionIcon != null
-                ? P.text
-                : P.green,
-            icon: widget.actionIcon ??
-                (widget.done ? LivaIcons.undo : LivaIcons.check),
-            alignment: Alignment.centerRight,
+    Widget card(BorderRadius shape) => ClipRRect(
+      borderRadius: shape,
+      child: Directionality(
+        textDirection: AppSettings.instance.direction,
+        child: widget.child,
+      ),
+    );
+
+    // A neighbour of the pulled row: tugged a little, facing corners rounded.
+    Widget resting() {
+      if (slot == null) return card(radius);
+      return ValueListenableBuilder<GroupPull?>(
+        valueListenable: slot.pull,
+        builder: (context, pull, _) {
+          final d = pull == null ? 0 : pull.index - slot.index;
+          if (d.abs() != 1) return card(radius);
+          final t = pull!.round;
+          return Transform.translate(
+            offset: Offset.zero,
+            child: card(
+              radius.copyWith(
+                topLeft: d == -1 ? Radius.lerp(radius.topLeft, round, t) : null,
+                topRight: d == -1
+                    ? Radius.lerp(radius.topRight, round, t)
+                    : null,
+                bottomLeft: d == 1
+                    ? Radius.lerp(radius.bottomLeft, round, t)
+                    : null,
+                bottomRight: d == 1
+                    ? Radius.lerp(radius.bottomRight, round, t)
+                    : null,
+              ),
+            ),
           );
+        },
+      );
+    }
 
     // Swipe directions are physical (right = delete) in both languages.
     return SizeTransition(
@@ -293,32 +425,30 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
               onHorizontalDragUpdate: _dragUpdate,
               onHorizontalDragEnd: _dragEnd,
               onHorizontalDragCancel: _dragCancel,
-              child: ClipRRect(
-                borderRadius: radius,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (_dx != 0)
-                      Positioned.fill(
-                        // Coloured area = everything the rounded row does
-                        // not cover, so it hugs the row's rounded corners.
-                        child: ClipPath(
-                          clipper: _UncoveredClipper(dx: _dx, radius: radius),
-                          child: background,
-                        ),
-                      ),
-                    Transform.translate(
-                      offset: Offset(_dx, 0),
-                      child: ClipRRect(
-                        borderRadius: radius,
-                        child: Directionality(
-                          textDirection: AppSettings.instance.direction,
-                          child: widget.child,
-                        ),
-                      ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  if (pillWidth > 0)
+                    Positioned(
+                      top: 0,
+                      bottom: 0,
+                      left: _dx > 0 ? 0 : null,
+                      right: _dx < 0 ? 0 : null,
+                      child: _pill(pillWidth),
                     ),
-                  ],
-                ),
+                  Transform.translate(
+                    offset: Offset(_dx, 0),
+                    child: _dx == 0
+                        ? resting()
+                        : card(
+                            BorderRadius.lerp(
+                              radius,
+                              const BorderRadius.all(round),
+                              loose,
+                            )!,
+                          ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -326,29 +456,4 @@ class _SwipeTileState extends State<SwipeTile> with TickerProviderStateMixin {
       ),
     );
   }
-}
-
-/// Clips to the whole tile minus the rounded row that has been moved by
-/// [dx]. The row's shape is shrunk by 1px so the colour tucks slightly under
-/// the row's edge – no hairline gap between them.
-class _UncoveredClipper extends CustomClipper<Path> {
-  final double dx;
-  final BorderRadius radius;
-
-  const _UncoveredClipper({required this.dx, required this.radius});
-
-  @override
-  Path getClip(Size size) {
-    final whole = Path()..addRect(Offset.zero & size);
-    final row = radius.toRRect(Offset(dx, 0) & size).deflate(1);
-    return Path.combine(
-      PathOperation.difference,
-      whole,
-      Path()..addRRect(row),
-    );
-  }
-
-  @override
-  bool shouldReclip(_UncoveredClipper old) =>
-      old.dx != dx || old.radius != radius;
 }

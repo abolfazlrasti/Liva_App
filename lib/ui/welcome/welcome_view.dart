@@ -171,7 +171,7 @@ class _DepthHero extends StatelessWidget {
               'Liva',
               style: TextStyle(
                 fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 52,
                 height: 1.1,
                 fontWeight: FontWeight.w800,
@@ -179,10 +179,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                 color: P.text,
                 // Soft halo that separates the word from the picture
                 shadows: [
-                  Shadow(
-                    color: P.bg.withValues(alpha: 0.95),
-                    blurRadius: 24,
-                  ),
+                  Shadow(color: P.bg.withValues(alpha: 0.95), blurRadius: 24),
                   Shadow(
                     color: P.bg.withValues(alpha: 0.8),
                     blurRadius: 8,
@@ -225,7 +222,10 @@ class _Rise extends StatelessWidget {
       child: child,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * dy), child: child),
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * dy),
+          child: child,
+        ),
       ),
     );
   }
@@ -267,7 +267,10 @@ class _DashboardPeek extends StatelessWidget {
           decoration: BoxDecoration(
             color: done ? P.text : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
-            border: Border.all(color: done ? P.text : (box ?? P.textDim), width: 1.8),
+            border: Border.all(
+              color: done ? P.text : (box ?? P.textDim),
+              width: 1.8,
+            ),
           ),
           child: done
               ? LivaIconView(LivaIcons.check, size: 14, color: P.onAccent)

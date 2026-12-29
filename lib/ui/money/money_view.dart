@@ -1,8 +1,10 @@
 import '../../core/settings/fx.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/navigation/page_actions.dart';
@@ -13,6 +15,13 @@ import '../../widgets/blur_header.dart';
 import '../../widgets/collapsible_header.dart';
 import '../dashboard/dashboard_data.dart';
 import 'money_sheets.dart';
+import '../../data/stores/debt_store.dart';
+import 'debts_view.dart';
+import 'money_kit.dart';
+import 'tx_detail.dart';
+import '../../data/stores/market.dart';
+import 'overview_view.dart';
+import 'sms_view.dart';
 import 'money_widgets.dart';
 import '../../core/theme/palette.dart';
 import '../../core/settings/app_settings.dart';
@@ -23,13 +32,15 @@ import '../../widgets/undo_snackbar.dart';
 import '../../core/utils/format.dart' show jMonth, jWeekday;
 import '../../widgets/liva_icons.dart';
 
-
 Jalali _monthStart(Jalali j) => Jalali(j.year, j.month, 1);
 
 class Moneyview extends StatefulWidget {
   static String routeName = '/Money';
 
-  const Moneyview({super.key});
+  const Moneyview({super.key, this.reportOnly = false});
+
+  /// Only the report, for embedding in the dashboard.
+  final bool reportOnly;
 
   @override
   State<Moneyview> createState() => _MoneyviewState();
@@ -42,20 +53,15 @@ class _MoneyviewState extends State<Moneyview> {
     tr('rep_incomes'),
     tr('rep_savings'),
   ];
-  static List<String> get _weekLabels => const [
-    '1–7',
-    '8–14',
-    '15–21',
-    '22–28',
-    '29–31',
-  ].map(numText).toList();
+  static List<String> get _weekLabels =>
+      const ['1–7', '8–14', '15–21', '22–28', '29–31'].map(numText).toList();
 
   final MoneyStore _store = MoneyStore();
 
   List<Tx> _all = [];
   bool _loading = true;
   bool _hidden = false;
-  int _tab = 0;
+  final int _tab = 0;
   Kind _kind = Kind.expense;
   Jalali _month = _monthStart(Jalali.now());
   double _headerHeight = 150;
@@ -63,15 +69,21 @@ class _MoneyviewState extends State<Moneyview> {
   @override
   void initState() {
     super.initState();
+    _countSms();
+    Market.refresh();
     _loadTransactions();
     AppStorage.revision.addListener(_loadTransactions);
-    PageActions.register(Moneyview.routeName, _openSheet);
+    if (!widget.reportOnly) {
+      PageActions.register(Moneyview.routeName, _openSheet);
+    }
   }
 
   @override
   void dispose() {
     AppStorage.revision.removeListener(_loadTransactions);
-    PageActions.unregister(Moneyview.routeName, _openSheet);
+    if (!widget.reportOnly) {
+      PageActions.unregister(Moneyview.routeName, _openSheet);
+    }
     super.dispose();
   }
 
@@ -185,6 +197,14 @@ class _MoneyviewState extends State<Moneyview> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.reportOnly) {
+      return _loading
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _reportTab(),
+            );
+    }
     final media = MediaQuery.of(context);
     final horizontalPadding = media.size.width < 360 ? 14.0 : 20.0;
 
@@ -202,56 +222,56 @@ class _MoneyviewState extends State<Moneyview> {
               child: SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(
-                  color: P.text,
-                  strokeWidth: 2,
-                ),
+                child: CircularProgressIndicator(color: P.text, strokeWidth: 2),
               ),
             )
-          : HeaderCollapse(child: Stack(
-              children: [
-                Positioned.fill(
-                  child: Directionality(
-                    textDirection: AppSettings.instance.direction,
-                    // Lazy list: only the rows on screen are laid out, so a
-                    // long transaction history stays smooth.
-                    child: Builder(
-                      builder: (_) {
-                        final rows =
-                            _tab == 0 ? _transactionsTab() : _reportTab();
-                        return ListView.builder(
-                          key: PageStorageKey('money_$_tab'),
-                          physics: const BouncingScrollPhysics(),
-                          padding: listPadding,
-                          itemCount: rows.length,
-                          itemBuilder: (_, i) => rows[i],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: CollapsibleHeader(child: MeasureSize(
-                    onChange: (size) {
-                      if (!mounted ||
-                          (size.height - _headerHeight).abs() <= 0.5) {
-                        return;
-                      }
-                      setState(() => _headerHeight = size.height);
-                    },
-                    child: BlurHeader(
-                      child: SafeArea(
-                        bottom: false,
-                        child: _header(horizontalPadding),
+          : HeaderCollapse(
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Directionality(
+                      textDirection: AppSettings.instance.direction,
+                      // Lazy list: only the rows on screen are laid out, so a
+                      // long transaction history stays smooth.
+                      child: Builder(
+                        builder: (_) {
+                          final rows = _transactionsTab();
+                          return ListView.builder(
+                            key: PageStorageKey('money_$_tab'),
+                            physics: const BouncingScrollPhysics(),
+                            padding: listPadding,
+                            itemCount: rows.length,
+                            itemBuilder: (_, i) => rows[i],
+                          );
+                        },
                       ),
                     ),
-                  )),
-                ),
-              ],
-            )),
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: CollapsibleHeader(
+                      child: MeasureSize(
+                        onChange: (size) {
+                          if (!mounted ||
+                              (size.height - _headerHeight).abs() <= 0.5) {
+                            return;
+                          }
+                          setState(() => _headerHeight = size.height);
+                        },
+                        child: BlurHeader(
+                          child: SafeArea(
+                            bottom: false,
+                            child: _header(horizontalPadding),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -263,7 +283,12 @@ class _MoneyviewState extends State<Moneyview> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(horizontalPadding, 12, horizontalPadding, 0),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            12,
+            horizontalPadding,
+            0,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -275,7 +300,7 @@ class _MoneyviewState extends State<Moneyview> {
                       tr('money'),
                       style: TextStyle(
                         fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                        fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
                         color: P.text,
@@ -293,20 +318,6 @@ fontFamilyFallback: const ['Vazirmatn'],
                 ),
               ),
             ],
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(horizontalPadding, 16, horizontalPadding, 0),
-          child: Directionality(
-            textDirection: AppSettings.instance.direction,
-            child: Segmented(
-              labels: [tr('transactions'), tr('report')],
-              index: _tab,
-              onChanged: (index) {
-                HapticFeedback.selectionClick();
-                setState(() => _tab = index);
-              },
-            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -365,7 +376,9 @@ fontFamilyFallback: const ['Vazirmatn'],
 
     return [
       _balanceCard(),
-      const SizedBox(height: 28),
+      const SizedBox(height: 18),
+      _actions(),
+      const SizedBox(height: 26),
       ...rows,
     ];
   }
@@ -373,6 +386,50 @@ fontFamilyFallback: const ['Vazirmatn'],
   /// Centered balance, no card: label, a big amount whose last digits are
   /// dimmed, and a soft pill with this month's income / expenses and the
   /// show / hide button.
+  int _smsCount = 0;
+  Future<int?>? _usdRate;
+
+  Future<void> _countSms() async {
+    final n = await pendingSmsCount();
+    if (mounted) setState(() => _smsCount = n);
+  }
+
+  Widget _actions() {
+    void open(Widget page) =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => page));
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        QuickAction(
+          MoneyIcons.insight,
+          debtText('گزارش', 'Report'),
+          () => open(const OverviewView()),
+        ),
+        QuickAction(
+          MoneyIcons.loan,
+          debtText('وام و بدهی', 'Loans'),
+          () => open(const DebtsView()),
+        ),
+        QuickAction(
+          MoneyIcons.goal,
+          debtText('پس‌انداز', 'Savings'),
+          () => open(const OverviewView(section: 0)),
+        ),
+        QuickAction(
+          MoneyIcons.cycle,
+          debtText('اشتراک', 'Subs'),
+          () => open(const OverviewView(section: 2)),
+        ),
+        QuickAction(MoneyIcons.message, debtText('پیامک', 'SMS'), () async {
+          await Navigator.of(context)
+              .push(MaterialPageRoute<void>(builder: (_) => const SmsView()));
+          await _countSms();
+        }, badge: _smsCount),
+      ],
+    );
+  }
+
   Widget _balanceCard() {
     final thisMonth = _all.where((x) => _inMonth(x, Jalali.now()));
 
@@ -417,7 +474,30 @@ fontFamilyFallback: const ['Vazirmatn'],
         ),
         const SizedBox(height: 4),
         // The currency sits under the amount (both languages).
-        Text(tr('toman'), style: t(16, w: FontWeight.w600, color: C.muted)),
+        Text(
+          tr('toman'),
+          style: t(16, w: FontWeight.w600, color: C.muted),
+        ),
+        FutureBuilder<int?>(
+          future: _usdRate ??= Market.quote(assetByKey('usd')!),
+          builder: (context, rate) {
+            if (rate.data == null || rate.data == 0) {
+              return const SizedBox.shrink();
+            }
+            final net = _all.fold<double>(
+              0,
+              (sum, x) => sum + (x.kind == Kind.income ? x.amount : -x.amount),
+            );
+            return Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '≈ ${numText((net / rate.data!).round())} \$',
+                textDirection: TextDirection.ltr,
+                style: t(13, color: C.muted),
+              ),
+            );
+          },
+        ),
         const SizedBox(height: 22),
         Container(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 9, 9, 9),
@@ -507,7 +587,16 @@ fontFamilyFallback: const ['Vazirmatn'],
       child: Material(
         color: C.surface,
         child: InkWell(
-          onTap: () => _openSheet(edit: transaction),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => TxDetail(
+                tx: transaction,
+                onEdit: (t) => _openSheet(edit: t),
+                onDelete: _remove,
+                onChanged: _upsert,
+              ),
+            ),
+          ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
             child: Row(
@@ -601,9 +690,36 @@ fontFamilyFallback: const ['Vazirmatn'],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(trp('total_of_month', {'k': _kind.label}), style: t(12, color: C.muted)),
+            Text(
+              trp('total_of_month', {'k': _kind.label}),
+              style: t(12, color: C.muted),
+            ),
             const SizedBox(height: 6),
             Text(toman(total), style: t(25, w: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Builder(
+              builder: (_) {
+                final prev = _month.month == 1
+                    ? (_month.year - 1, 12)
+                    : (_month.year, _month.month - 1);
+                final last = _all
+                    .where(
+                      (x) =>
+                          x.kind == _kind &&
+                          x.jalali.year == prev.$1 &&
+                          x.jalali.month == prev.$2,
+                    )
+                    .fold(0.0, (sum, x) => sum + x.amount);
+                final daily = toman(total / _month.monthLength);
+                final change = last == 0
+                    ? ''
+                    : ' · ${((total - last) / last * 100).round()}٪ ${debtText('نسبت به ماه قبل', 'vs last month')}';
+                return Text(
+                  '${debtText('روزانه', 'Daily')} $daily$change',
+                  style: t(12, color: C.muted),
+                );
+              },
+            ),
             const SizedBox(height: 22),
             _weekBars(weeks),
           ],
@@ -623,11 +739,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                   Text(tr('categories'), style: t(16, w: FontWeight.w700)),
                   const SizedBox(height: 8),
                   for (final entry in sorted)
-                    _catRow(
-                      catOf(_kind, entry.key),
-                      entry.value,
-                      total,
-                    ),
+                    _catRow(catOf(_kind, entry.key), entry.value, total),
                 ],
               ),
       ),
@@ -636,17 +748,14 @@ fontFamilyFallback: const ['Vazirmatn'],
 
   Widget _monthSwitcher() {
     final now = Jalali.now();
-    final isCurrentMonth =
-        _month.year == now.year && _month.month == now.month;
+    final isCurrentMonth = _month.year == now.year && _month.month == now.month;
 
     ButtonStyle buttonStyle(bool enabled) {
       return IconButton.styleFrom(
         backgroundColor: C.surface,
         foregroundColor: enabled ? C.text : C.dim,
         fixedSize: const Size(42, 42),
-        shape: CircleBorder(
-          side: BorderSide(color: C.border),
-        ),
+        shape: CircleBorder(side: BorderSide(color: C.border)),
       );
     }
 
@@ -655,7 +764,11 @@ fontFamilyFallback: const ['Vazirmatn'],
         IconButton(
           onPressed: () => _shiftMonth(-1),
           style: buttonStyle(true),
-          icon: LivaIconView(AppSettings.instance.isFa ? LivaIcons.chevronRight : LivaIcons.chevronLeft),
+          icon: LivaIconView(
+            AppSettings.instance.isFa
+                ? LivaIcons.chevronRight
+                : LivaIcons.chevronLeft,
+          ),
         ),
         Expanded(
           child: Column(
@@ -666,17 +779,18 @@ fontFamilyFallback: const ['Vazirmatn'],
                 style: t(16, w: FontWeight.w700),
               ),
               const SizedBox(height: 2),
-              Text(
-                fa(_month.year),
-                style: t(11, color: C.muted),
-              ),
+              Text(fa(_month.year), style: t(11, color: C.muted)),
             ],
           ),
         ),
         IconButton(
           onPressed: isCurrentMonth ? null : () => _shiftMonth(1),
           style: buttonStyle(!isCurrentMonth),
-          icon: LivaIconView(AppSettings.instance.isFa ? LivaIcons.chevronLeft : LivaIcons.chevronRight),
+          icon: LivaIconView(
+            AppSettings.instance.isFa
+                ? LivaIcons.chevronLeft
+                : LivaIcons.chevronRight,
+          ),
         ),
       ],
     );
@@ -696,9 +810,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   Text(
-                    weeks[index] == 0
-                        ? '—'
-                        : _compactAmount(weeks[index]),
+                    weeks[index] == 0 ? '—' : _compactAmount(weeks[index]),
                     maxLines: 1,
                     overflow: TextOverflow.fade,
                     style: t(9, color: C.muted),
@@ -717,10 +829,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                     ),
                   ),
                   const SizedBox(height: 9),
-                  Text(
-                    _weekLabels[index],
-                    style: t(9, color: C.muted),
-                  ),
+                  Text(_weekLabels[index], style: t(9, color: C.muted)),
                 ],
               ),
             ),
@@ -765,13 +874,8 @@ fontFamilyFallback: const ['Vazirmatn'],
                 ),
               ),
               const SizedBox(width: 10),
-              Expanded(
-                child: Text(category.label, style: t(13)),
-              ),
-              Text(
-                toman(value),
-                style: t(12, w: FontWeight.w600),
-              ),
+              Expanded(child: Text(category.label, style: t(13))),
+              Text(toman(value), style: t(12, w: FontWeight.w600)),
               const SizedBox(width: 9),
               SizedBox(
                 width: 38,

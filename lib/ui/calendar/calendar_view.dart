@@ -1,13 +1,16 @@
 import '../../core/settings/fx.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../widgets/blur_header.dart';
 import '../../core/theme/palette.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/settings/app_settings.dart';
-import '../../core/utils/format.dart' show jMonth, jMonthName, jWeekday, weekdayLetter, faDigits;
+import '../../core/utils/format.dart'
+    show jMonth, jMonthName, jWeekday, weekdayLetter, faDigits;
 import 'occasion_names.dart';
 import '../../widgets/liva_icons.dart';
 
@@ -330,7 +333,6 @@ class _CalendarViewState extends State<CalendarView> {
 
   @override
   Widget build(BuildContext context) {
-
     final gregorianDate = selectedDate.toDateTime();
     final hijriDate = OccasionData.hijriOf(gregorianDate);
     final occasions = OccasionData.forDate(selectedDate);
@@ -348,25 +350,27 @@ class _CalendarViewState extends State<CalendarView> {
       extendBodyBehindAppBar: true,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
-        child: BlurHeader(child: AppBar(
-        backgroundColor: Colors.transparent,
-        toolbarHeight: 56,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: _buildTitle(isCurrentMonth),
-        actions: [
-          if (!isOnToday)
-            IconButton(
-              tooltip: 'Today',
-              onPressed: goToToday,
-              icon: LivaIconView(
-                LivaIcons.refresh,
-                size: 26,
-                color: primaryTextColor,
-              ),
-            ),
-        ],
-      )),
+        child: BlurHeader(
+          child: AppBar(
+            backgroundColor: Colors.transparent,
+            toolbarHeight: 56,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            title: _buildTitle(isCurrentMonth),
+            actions: [
+              if (!isOnToday)
+                IconButton(
+                  tooltip: 'Today',
+                  onPressed: goToToday,
+                  icon: LivaIconView(
+                    LivaIcons.refresh,
+                    size: 26,
+                    color: primaryTextColor,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -374,7 +378,12 @@ class _CalendarViewState extends State<CalendarView> {
           physics: const AlwaysScrollableScrollPhysics(
             parent: BouncingScrollPhysics(),
           ),
-          padding: EdgeInsets.fromLTRB(16, 30 + topInset + 56, 16, 24 + bottomNavSpace),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            30 + topInset + 56,
+            16,
+            24 + bottomNavSpace,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -389,7 +398,7 @@ class _CalendarViewState extends State<CalendarView> {
                           weekdayLetter(i + 1),
                           style: TextStyle(
                             fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                            fontFamilyFallback: const ['Vazirmatn'],
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: i == 6 ? holidayColor : secondaryTextColor,
@@ -408,7 +417,8 @@ fontFamilyFallback: const ['Vazirmatn'],
                 onHorizontalDragEnd: (details) {
                   // Same as a book: in Persian (right-to-left) the next month
                   // lies to the LEFT, so the gesture is mirrored.
-                  final velocity = (details.primaryVelocity ?? 0) *
+                  final velocity =
+                      (details.primaryVelocity ?? 0) *
                       (AppSettings.instance.isFa ? -1 : 1);
                   if (velocity < -250) {
                     changeMonth(1);
@@ -430,8 +440,10 @@ fontFamilyFallback: const ['Vazirmatn'],
                     },
                     transitionBuilder: (child, animation) {
                       final isIncoming = child.key == gridKey;
-                      final dx = (isIncoming ? 0.08 : -0.08) *
-                          slideDirection * (AppSettings.instance.isFa ? -1 : 1);
+                      final dx =
+                          (isIncoming ? 0.08 : -0.08) *
+                          slideDirection *
+                          (AppSettings.instance.isFa ? -1 : 1);
                       return FadeTransition(
                         opacity: animation,
                         child: SlideTransition(
@@ -479,8 +491,9 @@ fontFamilyFallback: const ['Vazirmatn'],
 
               // ── Occasions box
               _OccasionsCard(
-                dateLabel:
-                    faDigits('${jWeekday(selectedDate)} ${selectedDate.day} ${jMonth(selectedDate)}'),
+                dateLabel: faDigits(
+                  '${jWeekday(selectedDate)} ${selectedDate.day} ${jMonth(selectedDate)}',
+                ),
                 occasions: occasions,
               ),
             ],
@@ -507,7 +520,7 @@ fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 26,
               fontWeight: FontWeight.bold,
               fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+              fontFamilyFallback: const ['Vazirmatn'],
               color: primaryTextColor,
             ),
           )
@@ -521,7 +534,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 26,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamilyFallback: const ['Vazirmatn'],
                     color: primaryTextColor,
                   ),
                 ),
@@ -531,7 +544,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                     fontSize: 18,
                     fontWeight: FontWeight.w500,
                     fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                    fontFamilyFallback: const ['Vazirmatn'],
                     color: secondaryTextColor,
                   ),
                 ),
@@ -554,8 +567,10 @@ fontFamilyFallback: const ['Vazirmatn'],
         },
         transitionBuilder: (child, animation) {
           final isIncoming = child.key == titleKey;
-          final dx = (isIncoming ? 0.6 : -0.6) *
-              slideDirection * (AppSettings.instance.isFa ? -1 : 1);
+          final dx =
+              (isIncoming ? 0.6 : -0.6) *
+              slideDirection *
+              (AppSettings.instance.isFa ? -1 : 1);
           return FadeTransition(
             opacity: animation,
             child: SlideTransition(
@@ -621,10 +636,7 @@ fontFamilyFallback: const ['Vazirmatn'],
           color: tileColor,
           borderRadius: BorderRadius.circular(14),
           border: isSelected && !isToday
-              ? Border.all(
-                  color: P.text.withValues(alpha: 0.55),
-                  width: 1.4,
-                )
+              ? Border.all(color: P.text.withValues(alpha: 0.55), width: 1.4)
               : (isToday || !P.light)
               ? null
               : Border.all(color: P.ov(0.07)),
@@ -636,7 +648,7 @@ fontFamilyFallback: const ['Vazirmatn'],
               '${date.day}',
               style: TextStyle(
                 fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 17,
                 fontWeight: isToday || isSelected
                     ? FontWeight.bold
@@ -652,7 +664,9 @@ fontFamilyFallback: const ['Vazirmatn'],
                   height: 4,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isToday ? P.onAccent.withValues(alpha: 0.5) : secondaryTextColor,
+                    color: isToday
+                        ? P.onAccent.withValues(alpha: 0.5)
+                        : secondaryTextColor,
                   ),
                 ),
               ),
@@ -698,7 +712,7 @@ class _DateCard extends StatelessWidget {
             day,
             style: TextStyle(
               fontFamily: fontFamily,
-fontFamilyFallback: const ['Vazirmatn'],
+              fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 30,
               fontWeight: FontWeight.bold,
               color: P.text,
@@ -712,7 +726,7 @@ fontFamilyFallback: const ['Vazirmatn'],
               maxLines: 1,
               style: TextStyle(
                 fontFamily: fontFamily,
-fontFamilyFallback: const ['Vazirmatn'],
+                fontFamilyFallback: const ['Vazirmatn'],
                 fontSize: 13,
                 color: P.text,
               ),
@@ -723,7 +737,7 @@ fontFamilyFallback: const ['Vazirmatn'],
             year,
             style: TextStyle(
               fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+              fontFamilyFallback: const ['Vazirmatn'],
               fontSize: 11,
               color: P.textSec,
             ),
@@ -802,7 +816,7 @@ class _OccasionsCard extends StatelessWidget {
                     dateLabel,
                     style: TextStyle(
                       fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamilyFallback: const ['Vazirmatn'],
                       fontSize: 12,
                       color: secondaryTextColor,
                     ),
@@ -815,10 +829,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                   padding: EdgeInsets.symmetric(vertical: 10),
                   child: Text(
                     tr('no_occasions'),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: secondaryTextColor,
-                    ),
+                    style: TextStyle(fontSize: 14, color: secondaryTextColor),
                   ),
                 )
               else
@@ -841,7 +852,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                             occasionText(occasion.title),
                             style: TextStyle(
                               fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                              fontFamilyFallback: const ['Vazirmatn'],
                               fontSize: 14,
                               height: 1.5,
                               color: P.text,
@@ -863,7 +874,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                             labelOf(occasion.type),
                             style: TextStyle(
                               fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                              fontFamilyFallback: const ['Vazirmatn'],
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: colorOf(occasion.type),

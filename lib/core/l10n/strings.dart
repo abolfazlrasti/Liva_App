@@ -18,11 +18,8 @@ String trp(String key, Map<String, Object> params) {
   return out;
 }
 
-String _digits(String s) => s.replaceAllMapped(
-  RegExp(r'[0-9]'),
-  (m) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(m[0]!)],
-);
+String _digits(String s) =>
+    s.replaceAllMapped(RegExp(r'[0-9]'), (m) => '۰۱۲۳۴۵۶۷۸۹'[int.parse(m[0]!)]);
 
 /// Digits in the current language (for counts, quantities).
-String numText(Object v) =>
-    AppSettings.instance.isFa ? _digits('$v') : '$v';
+String numText(Object v) => AppSettings.instance.isFa ? _digits('$v') : '$v';

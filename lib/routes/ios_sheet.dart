@@ -33,7 +33,9 @@ Future<T?> showIosSheet<T>(
     barrierColor: Colors.black38,
     // Transitions off: a plain, quick slide-up (no spring, page behind stays).
     transitionDuration: Duration(milliseconds: Fx.transitions ? 460 : 240),
-    reverseTransitionDuration: Duration(milliseconds: Fx.transitions ? 360 : 200),
+    reverseTransitionDuration: Duration(
+      milliseconds: Fx.transitions ? 360 : 200,
+    ),
     pageBuilder: (context, _, _) {
       final top = MediaQuery.paddingOf(context).top;
       // Every sheet gets the same environment: layout direction of the app

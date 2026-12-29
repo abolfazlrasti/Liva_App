@@ -29,7 +29,6 @@ class _LivaAppState extends State<LivaApp> with WidgetsBindingObserver {
     });
   }
 
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);

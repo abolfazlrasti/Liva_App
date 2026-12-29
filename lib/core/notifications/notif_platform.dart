@@ -19,7 +19,12 @@ class NotifPlatform {
   static const String _icon = 'ic_stat_liva';
 
   static final Int64List _vibration = Int64List.fromList([
-    0, 700, 400, 700, 400, 700,
+    0,
+    700,
+    400,
+    700,
+    400,
+    700,
   ]);
 
   final FlutterLocalNotificationsPlugin _plugin =
@@ -27,8 +32,8 @@ class NotifPlatform {
   bool _ready = false;
   bool get ready => _ready;
 
-  AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
       >();
 

@@ -1,3 +1,4 @@
+import '../../core/voice/voice_controller.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +15,11 @@ import '../../widgets/liva_icons.dart';
 class ShoppingSheet extends StatefulWidget {
   final ShoppingItem? item;
 
-  const ShoppingSheet({super.key, this.item});
+  /// Filled from a voice card; [onSaved] removes that card.
+  final VoiceDraft? voice;
+  final VoidCallback? onSaved;
+
+  const ShoppingSheet({super.key, this.item, this.voice, this.onSaved});
 
   static Future<void> open(BuildContext context, {ShoppingItem? item}) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -41,6 +46,12 @@ class _ShoppingSheetState extends State<ShoppingSheet> {
   @override
   void initState() {
     super.initState();
+    final v = widget.voice;
+    if (v != null) {
+      _name.text = v.item.title;
+      _quantity = v.item.quantity;
+      _unit = ShopUnit.values.byName(v.item.unit);
+    }
     _name.addListener(() => setState(() {}));
   }
 
@@ -77,6 +88,7 @@ class _ShoppingSheetState extends State<ShoppingSheet> {
     } else {
       store.update(item, name: _name.text, quantity: _quantity, unit: _unit);
     }
+    widget.onSaved?.call();
     HapticFeedback.lightImpact();
     FocusManager.instance.primaryFocus?.unfocus();
     Navigator.pop(context);
@@ -88,6 +100,7 @@ class _ShoppingSheetState extends State<ShoppingSheet> {
       title: _editing ? tr('edit_item') : tr('add_item'),
       onSave: _save,
       saveEnabled: _valid,
+
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

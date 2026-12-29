@@ -5,99 +5,42 @@ import 'dart:typed_data';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 
 import '../storage/app_storage.dart';
+import 'liv_crypto.dart';
 
-/// Liva backup file (.liv): "LIV1" + gzip(JSON).
-/// JSON = { app, version, created, data: { storageKey: rawString } }
+export 'liv_crypto.dart' show BackupError, BackupException, LivCrypto;
+
+/// Reads and writes the app data as an encrypted .liv file.
 abstract final class LivBackup {
   static const String extension = 'liv';
-  static const int _version = 1;
-  static const List<int> _magic = [0x4C, 0x49, 0x56, 0x31];
 
-  static Future<Uint8List> encode() async {
+  static Future<Uint8List> encode(String password) async {
     final data = <String, String>{};
 
     for (final key in AppStorage.backupKeys) {
       final value = await AppStorage.read(key);
-
-      if (value != null && value.isNotEmpty) {
-        data[key] = value;
-      }
+      if (value != null && value.isNotEmpty) data[key] = value;
     }
 
     final json = jsonEncode({
       'app': 'liva',
-      'version': _version,
       'created': DateTime.now().toIso8601String(),
       'data': data,
     });
 
-    final packed = gzip.encode(utf8.encode(json));
-
-    return Uint8List.fromList([
-      ..._magic,
-      ...packed,
-    ]);
-  }
-
-  /// Restores app data from a Liva backup file.
-  static Future<int> restore(Uint8List bytes) async {
-    if (bytes.length < 8 ||
-        bytes[0] != _magic[0] ||
-        bytes[1] != _magic[1] ||
-        bytes[2] != _magic[2] ||
-        bytes[3] != _magic[3]) {
-      throw const FormatException('Not a Liva backup file.');
+    final bytes = await LivCrypto.seal(json, password);
+    if (bytes.length > LivCrypto.maxFileBytes) {
+      throw const BackupException(BackupError.tooLarge);
     }
-
-    final Object? decoded;
-
-    try {
-      decoded = jsonDecode(
-        utf8.decode(
-          gzip.decode(bytes.sublist(4)),
-        ),
-      );
-    } catch (_) {
-      throw const FormatException('The backup file is damaged.');
-    }
-
-    if (decoded is! Map ||
-        decoded['app'] != 'liva' ||
-        decoded['data'] is! Map) {
-      throw const FormatException('Not a Liva backup file.');
-    }
-
-    final data = Map<String, dynamic>.from(
-      decoded['data'] as Map,
-    );
-
-    var restored = 0;
-
-    for (final key in AppStorage.backupKeys) {
-      final value = data[key];
-
-      if (value is String) {
-        await AppStorage.write(key, value);
-        restored++;
-      } else {
-        await AppStorage.remove(key);
-      }
-    }
-
-    AppStorage.revision.value++;
-
-    return restored;
+    return bytes;
   }
 
   /// Opens the system save dialog. Returns false when the user cancels.
-  static Future<bool> export() async {
-    final bytes = await encode();
+  static Future<bool> save(Uint8List bytes) async {
     final now = DateTime.now();
-
     String two(int n) => n.toString().padLeft(2, '0');
-
     final name =
-        'liva-${now.year}${two(now.month)}${two(now.day)}.$extension';
+        'liva-${now.year}${two(now.month)}${two(now.day)}-'
+        '${two(now.hour)}${two(now.minute)}.$extension';
 
     // The dialog copies from a real file, so write a temporary one first.
     final temp = File('${Directory.systemTemp.path}/$name');
@@ -107,31 +50,81 @@ abstract final class LivBackup {
       final path = await FlutterFileDialog.saveFile(
         params: SaveFileDialogParams(sourceFilePath: temp.path),
       );
-
       return path != null;
     } finally {
       if (await temp.exists()) await temp.delete();
     }
   }
 
-  /// Opens the file picker and restores the selected backup.
+  /// Opens the file picker and checks the file name and header.
   /// Returns null when the user cancels.
-  static Future<int?> import() async {
-    // No extension filter on purpose: Android often does not know ".liv".
-    // [restore] checks the file header itself.
+  static Future<Uint8List?> pick() async {
+    // No extension filter here: Android often does not know ".liv".
     final path = await FlutterFileDialog.pickFile(
       params: const OpenFileDialogParams(),
     );
-
     if (path == null) return null;
 
     final file = File(path);
-
     try {
-      return await restore(await file.readAsBytes());
+      if (!path.toLowerCase().endsWith('.$extension')) {
+        throw const BackupException(BackupError.wrongExtension);
+      }
+      if (await file.length() > LivCrypto.maxFileBytes) {
+        throw const BackupException(BackupError.tooLarge);
+      }
+      final bytes = await file.readAsBytes();
+      LivCrypto.checkHeader(bytes);
+      return bytes;
     } finally {
       // The picker copied the file into the app cache; clean it up.
       if (await file.exists()) await file.delete();
+    }
+  }
+
+  /// Replaces the app data. Nothing is written unless the whole file is valid.
+  static Future<void> restore(Uint8List bytes, String password) async {
+    final text = await LivCrypto.open(bytes, password);
+
+    final data = <String, String>{};
+    try {
+      final root = jsonDecode(text) as Map<String, dynamic>;
+      if (root['app'] != 'liva') throw const FormatException();
+      final raw = root['data'] as Map<String, dynamic>;
+      for (final key in AppStorage.backupKeys) {
+        final value = raw[key];
+        if (value == null) continue;
+        data[key] = value as String;
+      }
+    } catch (_) {
+      throw const BackupException(BackupError.invalidData);
+    }
+
+    // Keep the current data so a failed write can be rolled back.
+    final previous = <String, String>{};
+    for (final key in AppStorage.backupKeys) {
+      final value = await AppStorage.read(key);
+      if (value != null) previous[key] = value;
+    }
+
+    try {
+      await _replace(data);
+    } catch (_) {
+      await _replace(previous);
+      rethrow;
+    }
+
+    AppStorage.revision.value++;
+  }
+
+  static Future<void> _replace(Map<String, String> data) async {
+    for (final key in AppStorage.backupKeys) {
+      final value = data[key];
+      if (value == null) {
+        await AppStorage.remove(key);
+      } else {
+        await AppStorage.write(key, value);
+      }
     }
   }
 }

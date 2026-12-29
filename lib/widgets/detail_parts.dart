@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/settings/app_settings.dart';
 import '../core/theme/palette.dart';
-import 'glass_panel.dart' show radiusFor;
 import 'liva_icons.dart';
 
 /// Page frame of the detail pages (Activity details, Deadline details):
@@ -64,9 +63,7 @@ class DetailScaffold extends StatelessWidget {
                           ),
                         ),
                         icon: LivaIconView(
-                          isFa
-                              ? LivaIcons.chevronRight
-                              : LivaIcons.chevronLeft,
+                          isFa ? LivaIcons.chevronRight : LivaIcons.chevronLeft,
                         ),
                       ),
                     ),
@@ -102,7 +99,6 @@ class DetailSummary extends StatelessWidget {
   final String? headline;
   final bool urgent;
 
-  /// Shown instead of [headline] styling when a task is already done.
   const DetailSummary({
     super.key,
     required this.icon,
@@ -113,57 +109,56 @@ class DetailSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: P.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: P.ov(0.08)),
-      ),
+    final accent = urgent ? P.red : P.text;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
       child: Column(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: P.raised,
-                  shape: BoxShape.circle,
-                ),
-                child: LivaIconView(icon, color: P.text, size: 22),
+          Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  accent.withValues(alpha: 0.16),
+                  accent.withValues(alpha: 0.05),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: P.text,
-                  ),
-                ),
-              ),
-            ],
+              border: Border.all(color: accent.withValues(alpha: 0.12)),
+            ),
+            child: LivaIconView(icon, color: accent, size: 30),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              color: P.text,
+            ),
           ),
           if (headline != null) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 24),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               decoration: BoxDecoration(
-                color: urgent ? P.red.withValues(alpha: 0.12) : P.raised,
-                borderRadius: BorderRadius.circular(18),
+                color: accent.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(30),
               ),
               child: Text(
                 headline!,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: urgent ? P.red : P.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
                 ),
               ),
             ),
@@ -211,41 +206,42 @@ class InfoGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (var i = 0; i < items.length; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: i == items.length - 1 ? 0 : 2),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 17),
-              decoration: BoxDecoration(
-                color: P.field,
-                borderRadius: radiusFor(i == 0, i == items.length - 1),
-              ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      decoration: BoxDecoration(
+        color: P.surface,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) Divider(height: 1, thickness: 0.6, color: P.ov(0.07)),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
               child: Row(
                 children: [
                   Text(
                     items[i].label,
-                    style: TextStyle(fontSize: 15.5, color: P.text),
+                    style: TextStyle(fontSize: 13.5, color: P.textSec),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 16),
                   Expanded(
                     child: Text(
                       items[i].value,
                       textAlign: TextAlign.end,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 15.5,
-                        color: items[i].dim ? P.textDim : P.textSec,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        color: items[i].dim ? P.textDim : P.text,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }

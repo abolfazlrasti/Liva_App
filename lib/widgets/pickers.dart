@@ -1,7 +1,9 @@
 import '../core/settings/fx.dart';
+
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../core/calendar/liva_calendar.dart';
 
 import '../core/l10n/strings.dart';
@@ -67,7 +69,7 @@ Future<T?> showGlassOptions<T>({
                   Text(
                     title,
                     style: TextStyle(
-                                            color: kText,
+                      color: kText,
                       fontSize: 21,
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.4,
@@ -78,7 +80,7 @@ Future<T?> showGlassOptions<T>({
                     Text(
                       subtitle,
                       style: TextStyle(
-                                                color: kTextSec,
+                        color: kTextSec,
                         fontSize: 13,
                         height: 1.45,
                       ),
@@ -113,7 +115,7 @@ Future<T?> showGlassOptions<T>({
                                   child: Text(
                                     label(values[i]),
                                     style: TextStyle(
-                                                                            color: kText,
+                                      color: kText,
                                       fontSize: 16,
                                     ),
                                   ),
@@ -322,7 +324,7 @@ class _DateTimeSheetState extends State<_DateTimeSheet> {
                 i.toString().padLeft(2, '0'),
                 style: TextStyle(
                   fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamilyFallback: const ['Vazirmatn'],
                   fontSize: 26,
                   fontWeight: FontWeight.w500,
                   color: kText,
@@ -375,7 +377,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                       ':',
                       style: TextStyle(
                         fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                        fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 26,
                         fontWeight: FontWeight.w500,
                         color: kText,
@@ -443,7 +445,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                                 child: Text(
                                   isTime ? widget.timeTitle : widget.dateTitle,
                                   style: TextStyle(
-                                                                        color: kText,
+                                    color: kText,
                                     fontSize: 17,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -486,7 +488,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                           summary,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                                                        color: kText,
+                            color: kText,
                             fontSize: 12,
                             height: 1.4,
                           ),
@@ -526,7 +528,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                               child: Text(
                                 widget.doneLabel,
                                 style: TextStyle(
-                                                                    color: P.onAccent,
+                                  color: P.onAccent,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -602,7 +604,7 @@ class _MiniCalendarState extends State<_MiniCalendar> {
                   Text(
                     jMonth(_month),
                     style: TextStyle(
-                                            fontSize: 17,
+                      fontSize: 17,
                       fontWeight: FontWeight.w700,
                       color: kText,
                     ),
@@ -611,7 +613,7 @@ class _MiniCalendarState extends State<_MiniCalendar> {
                     '${_month.year}',
                     style: TextStyle(
                       fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                      fontFamilyFallback: const ['Vazirmatn'],
                       fontSize: 11,
                       color: kTextSec,
                     ),
@@ -622,7 +624,10 @@ fontFamilyFallback: const ['Vazirmatn'],
             TextButton(
               onPressed: () {
                 HapticFeedback.selectionClick();
-                setState(() => _month = Jalali(widget.today.year, widget.today.month, 1));
+                setState(
+                  () =>
+                      _month = Jalali(widget.today.year, widget.today.month, 1),
+                );
                 widget.onSelect(widget.today);
               },
               style: TextButton.styleFrom(
@@ -630,10 +635,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: const Size(0, 34),
               ),
-              child: Text(
-                tr('today'),
-                style: const TextStyle(fontSize: 12),
-              ),
+              child: Text(tr('today'), style: const TextStyle(fontSize: 12)),
             ),
             const SizedBox(width: 4),
             _arrow(LivaIcons.chevronLeft, () => _shift(1)),
@@ -653,7 +655,7 @@ fontFamilyFallback: const ['Vazirmatn'],
                         child: Text(
                           weekdayLetter(i + 1),
                           style: TextStyle(
-                                                        fontSize: 14,
+                            fontSize: 14,
                             color: i == 6 ? kError : kText,
                           ),
                         ),
@@ -697,16 +699,14 @@ fontFamilyFallback: const ['Vazirmatn'],
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: selected ? P.text : P.field,
-              border: today && !selected
-                  ? Border.all(color: P.ov(0.3))
-                  : null,
+              border: today && !selected ? Border.all(color: P.ov(0.3)) : null,
             ),
             child: Center(
               child: Text(
                 '$day',
                 style: TextStyle(
                   fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                  fontFamilyFallback: const ['Vazirmatn'],
                   fontSize: 16,
                   fontWeight: selected || today
                       ? FontWeight.w700

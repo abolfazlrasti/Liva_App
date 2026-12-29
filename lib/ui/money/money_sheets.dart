@@ -1,4 +1,5 @@
 import '../../core/settings/fx.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,6 +60,7 @@ class _AddSheetState extends State<_AddSheet> {
       : catOf(_kind, widget.edit!.category).key;
   String? _error;
   bool _catOpen = false;
+  bool _typing = false; // true: title keyboard, false: numpad
 
   bool get _editing => widget.edit != null;
 
@@ -84,6 +86,8 @@ class _AddSheetState extends State<_AddSheet> {
         title: _title.text.trim(),
         amount: amount,
         date: widget.edit?.date ?? DateTime.now(),
+        link: widget.edit?.link,
+        bank: widget.edit?.bank,
       ),
     );
     HapticFeedback.lightImpact();
@@ -137,9 +141,15 @@ class _AddSheetState extends State<_AddSheet> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  onChanged: (_) => setState(() => _error = null),
                   cursorColor: P.text,
                   style: t(34, w: FontWeight.w700),
-                  onChanged: (_) => setState(() => _error = null),
+                  onTap: () {
+                    if (_typing) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _typing = false);
+                    }
+                  },
                   decoration: InputDecoration(
                     isDense: true,
                     contentPadding: EdgeInsets.zero,
@@ -171,6 +181,7 @@ class _AddSheetState extends State<_AddSheet> {
             cursorColor: P.text,
             style: t(15),
             textInputAction: TextInputAction.done,
+            onTap: () => setState(() => _typing = true),
             decoration: formInput(tr('tx_title_hint')),
           ),
         ],
@@ -178,8 +189,6 @@ class _AddSheetState extends State<_AddSheet> {
     );
   }
 
-  /// "What was it for?" – one closed row that slides open to show the
-  /// categories, so the form stays short and calm.
   Widget _categoryBox() {
     final current = catOf(_kind, _category);
 
@@ -197,7 +206,10 @@ class _AddSheetState extends State<_AddSheet> {
             onTap: () {
               HapticFeedback.selectionClick();
               FocusManager.instance.primaryFocus?.unfocus();
-              setState(() => _catOpen = !_catOpen);
+              setState(() {
+                _catOpen = !_catOpen;
+                _typing = false;
+              });
             },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
@@ -269,7 +281,11 @@ class _AddSheetState extends State<_AddSheet> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LivaIconView(c.icon, size: 16, color: selected ? P.onAccent : C.muted),
+            LivaIconView(
+              c.icon,
+              size: 16,
+              color: selected ? P.onAccent : C.muted,
+            ),
             const SizedBox(width: 6),
             Text(
               c.label,

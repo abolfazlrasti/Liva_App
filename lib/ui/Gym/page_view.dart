@@ -1,9 +1,11 @@
 import '../../widgets/glass_panel.dart' show FxBackdrop;
+
 import 'dart:convert';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../widgets/liva_icons.dart';
 
 abstract final class _C {
@@ -274,7 +276,7 @@ class _GymPageViewState extends State<GymPageView> {
         color: _C.text,
         fontSize: 15,
         fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+        fontFamilyFallback: ['Vazirmatn'],
       ),
       decoration: InputDecoration(
         hintText: 'Search',
@@ -282,7 +284,7 @@ fontFamilyFallback: ['Vazirmatn'],
           color: _C.textSec,
           fontSize: 15,
           fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+          fontFamilyFallback: ['Vazirmatn'],
         ),
         filled: true,
         fillColor: _C.searchFill,
@@ -348,7 +350,7 @@ fontFamilyFallback: ['Vazirmatn'],
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
                 fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+                fontFamilyFallback: ['Vazirmatn'],
               ),
             ),
           ),
@@ -381,7 +383,7 @@ fontFamilyFallback: ['Vazirmatn'],
                 color: _C.textSec,
                 fontSize: 15,
                 fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+                fontFamilyFallback: ['Vazirmatn'],
               ),
             ),
             if (subtitle != null) ...[
@@ -393,7 +395,7 @@ fontFamilyFallback: ['Vazirmatn'],
                   color: _C.textDim,
                   fontSize: 13,
                   fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+                  fontFamilyFallback: ['Vazirmatn'],
                 ),
               ),
             ],
@@ -405,11 +407,7 @@ fontFamilyFallback: ['Vazirmatn'],
   }
 
   Widget _exerciseImage(_Exercise ex) {
-    const fallback = LivaIconView(
-      LivaIcons.gym,
-      color: _C.textSec,
-      size: 20,
-    );
+    const fallback = LivaIconView(LivaIcons.gym, color: _C.textSec, size: 20);
 
     return Container(
       width: 44,
@@ -486,7 +484,7 @@ fontFamilyFallback: ['Vazirmatn'],
                           height: 1.25,
                           fontWeight: FontWeight.w500,
                           fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+                          fontFamilyFallback: ['Vazirmatn'],
                         ),
                       ),
                       if (ex.subtitle.isNotEmpty) ...[
@@ -500,7 +498,7 @@ fontFamilyFallback: ['Vazirmatn'],
                             fontSize: 12.5,
                             height: 1.25,
                             fontFamily: _C.fontFamily,
-fontFamilyFallback: ['Vazirmatn'],
+                            fontFamilyFallback: ['Vazirmatn'],
                           ),
                         ),
                       ],
@@ -555,9 +553,7 @@ fontFamilyFallback: ['Vazirmatn'],
       bodySliver = SliverFillRemaining(
         hasScrollBody: false,
         child: _message(
-          icon: hasQuery
-              ? LivaIcons.searchOff
-              : LivaIcons.gym,
+          icon: hasQuery ? LivaIcons.searchOff : LivaIcons.gym,
           title: hasQuery ? 'No exercises found' : 'No exercises available',
           subtitle: hasQuery
               ? 'Try a different name, muscle or equipment.'

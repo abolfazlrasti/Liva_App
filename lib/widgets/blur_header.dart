@@ -45,43 +45,68 @@ class BlurHeader extends StatelessWidget {
 
   const BlurHeader({super.key, required this.child, this.color});
 
-  static const double _sigma = 24;
-  static const double _fadeDistance = 28; // px of scrolling for full glass
+  static const double _fadeDistance = 10; // px of scrolling for full glass
+  static const double _tail = 24; // soft tint below the bar, replaces a line
 
-  /// The single glass layer. [q] is 0 (clear) … 1 (full), in 1/8 steps so the
-  /// blur filters can be cached.
+  /// [q] is 0 (clear) to 1 (full). The blur itself stays constant: only the
+  /// tint follows the scroll, so the material never looks weak half-way.
   Widget _glass(Color c, double q) {
     if (q <= 0) return const SizedBox.shrink();
-    final a = (P.light ? 0.74 : 0.64) * q;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: GlassFilter.blur(_sigma * q, saturation: 1 + 0.6 * q),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [c.withValues(alpha: a), c.withValues(alpha: a * 0.85)],
-            ),
-            border: Border(
-              bottom: BorderSide(color: P.ov(0.09 * q), width: 0.6),
-            ),
-          ),
-          child: const SizedBox.expand(),
-        ),
-      ),
-    );
-  }
-
-  Widget _compose(Color c, double q, Widget content) {
+    final top = (P.light ? 0.84 : 0.80) * q;
+    final edge = (P.light ? 0.62 : 0.48) * q;
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned.fill(child: IgnorePointer(child: _glass(c, q))),
-        content,
+        Positioned.fill(
+          child: ClipRect(
+            child: BackdropFilter(
+              filter: GlassFilter.surface,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      c.withValues(alpha: top),
+                      c.withValues(alpha: edge),
+                    ],
+                  ),
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: -_tail,
+          height: _tail,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  c.withValues(alpha: edge),
+                  c.withValues(alpha: edge * 0.35),
+                  c.withValues(alpha: 0),
+                ],
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
+
+  Widget _compose(Color c, double q, Widget content) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Positioned.fill(child: IgnorePointer(child: _glass(c, q))),
+      content,
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -105,16 +130,16 @@ class BlurHeader extends StatelessWidget {
       );
     }
 
+    final content = RepaintBoundary(child: child);
     final scroll = HeaderScroll.maybeOf(context);
-    if (scroll == null) return _compose(c, 1, child);
+    if (scroll == null) return _compose(c, 1, content);
 
     return ValueListenableBuilder<double>(
       valueListenable: scroll,
-      child: child,
+      child: content,
       builder: (context, y, content) {
-        final t = Curves.easeOut.transform((y / _fadeDistance).clamp(0.0, 1.0));
-        final q = (t * 8).round() / 8;
-        return _compose(c, q, content!);
+        final t = (y / _fadeDistance).clamp(0.0, 1.0);
+        return _compose(c, Curves.easeOut.transform(t), content!);
       },
     );
   }

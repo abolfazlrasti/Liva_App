@@ -1,7 +1,9 @@
 import '../../../widgets/glass_panel.dart' show FxBackdrop;
+
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../../core/theme/palette.dart';
 
 abstract final class _C {
@@ -79,7 +81,6 @@ class _ProfileViewState extends State<ProfileView> {
 
   void _save() {
     if (_formKey.currentState?.validate() ?? false) {
-      // TODO: save
       // _nameCtrl.text, _phoneCtrl.text, _emailCtrl.text, _passCtrl.text
     }
   }
@@ -104,7 +105,7 @@ class _ProfileViewState extends State<ProfileView> {
             fontSize: 26,
             fontWeight: FontWeight.bold,
             fontFamily: _C.fontFamily,
-fontFamilyFallback: const ['Vazirmatn'],
+            fontFamilyFallback: const ['Vazirmatn'],
             color: P.text,
           ),
         ),

@@ -1,6 +1,8 @@
 import '../../core/settings/fx.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/navigation/page_actions.dart';
@@ -12,6 +14,7 @@ import '../../widgets/collapsible_header.dart';
 import 'deadline_sheet.dart';
 
 import 'dart:async';
+
 import '../../core/theme/palette.dart';
 import '../../core/l10n/strings.dart';
 import '../../widgets/confirm_dialog.dart';
@@ -22,7 +25,6 @@ import '../../widgets/swipe_tile.dart';
 import '../../widgets/undo_snackbar.dart';
 import '../../core/settings/app_settings.dart';
 import '../../widgets/liva_icons.dart';
-
 
 // ---------------------------------------------------------------------------
 // Colors (same as the Daily page)
@@ -91,9 +93,9 @@ class _DeadlineViewState extends State<DeadlineView> {
   }
 
   void _openDetail(Deadline d) {
-    Navigator.of(context).push(
-      SlideFadeRoute<void>(builder: (_) => DeadlineDetailView(id: d.id)),
-    );
+    Navigator.of(
+      context,
+    ).push(SlideFadeRoute<void>(builder: (_) => DeadlineDetailView(id: d.id)));
   }
 
   Future<void> _confirmDelete(Deadline d) async {
@@ -139,127 +141,137 @@ class _DeadlineViewState extends State<DeadlineView> {
 
     return Scaffold(
       backgroundColor: _background,
-      body: HeaderCollapse(child: Stack(
-        children: [
-          // ── Content: scrolls UNDER the blurred header ─────────────────────
-          Positioned.fill(
-            child: all.isEmpty
-                ? Padding(
-                    padding: EdgeInsets.only(top: _headerHeight),
-                    child: _EmptyDeadline(
-                      onAdd: () => DeadlineSheet.open(context),
-                    ),
-                  )
-                : ListView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                      hp,
-                      // Chips sit right above the first section: a small gap
-                      // instead of the full page gap.
-                      _headerHeight + (myCategories.isNotEmpty ? 16 : kHeaderGap),
-                      hp,
-                      listBottom,
-                    ),
-                    children: _buildListChildren(filtered),
-                  ),
-          ),
-
-          // ── Header ────────────────────────────────────────────────────────
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: CollapsibleHeader(child: MeasureSize(
-              onChange: (size) {
-                if (!mounted) return;
-                if ((size.height - _headerHeight).abs() > 0.5) {
-                  setState(() => _headerHeight = size.height);
-                }
-              },
-              child: BlurHeader(
-                child: SafeArea(
-                  bottom: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(hp, 12, hp, 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    tr('deadline'),
-                                    style: TextStyle(
-                                      fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: _primary,
-                                      letterSpacing: -0.8,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    pendingAll.isEmpty
-                                        ? tr('none_pending')
-                                        : trp('n_pending', {'n': pendingAll.length}),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: _secondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+      body: HeaderCollapse(
+        child: Stack(
+          children: [
+            // ── Content: scrolls UNDER the blurred header ─────────────────────
+            Positioned.fill(
+              child: all.isEmpty
+                  ? Padding(
+                      padding: EdgeInsets.only(top: _headerHeight),
+                      child: _EmptyDeadline(
+                        onAdd: () => DeadlineSheet.open(context),
                       ),
+                    )
+                  : ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        hp,
+                        // Chips sit right above the first section: a small gap
+                        // instead of the full page gap.
+                        _headerHeight +
+                            (myCategories.isNotEmpty ? 16 : kHeaderGap),
+                        hp,
+                        listBottom,
+                      ),
+                      children: _buildListChildren(filtered),
+                    ),
+            ),
 
-                      // Filter by the categories the user made (hidden until
-                      // the user has made at least one).
-                      if (myCategories.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 16),
-                          child: SizedBox(
-                            height: 38,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              padding: EdgeInsets.symmetric(horizontal: hp),
+            // ── Header ────────────────────────────────────────────────────────
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: CollapsibleHeader(
+                child: MeasureSize(
+                  onChange: (size) {
+                    if (!mounted) return;
+                    if ((size.height - _headerHeight).abs() > 0.5) {
+                      setState(() => _headerHeight = size.height);
+                    }
+                  },
+                  child: BlurHeader(
+                    child: SafeArea(
+                      bottom: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(hp, 12, hp, 0),
+                            child: Row(
                               children: [
-                                _chipFor(null, tr('all'), pendingAll),
-                                for (final c in myCategories) ...[
-                                  const SizedBox(width: 8),
-                                  _chipFor(c, c, pendingAll),
-                                ],
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr('deadline'),
+                                        style: TextStyle(
+                                          fontFamily: 'inter',
+                                          fontFamilyFallback: const [
+                                            'Vazirmatn',
+                                          ],
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.bold,
+                                          color: _primary,
+                                          letterSpacing: -0.8,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        pendingAll.isEmpty
+                                            ? tr('none_pending')
+                                            : trp('n_pending', {
+                                                'n': pendingAll.length,
+                                              }),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: _secondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ),
-                      const SizedBox(height: 8),
-                    ],
+
+                          // Filter by the categories the user made (hidden until
+                          // the user has made at least one).
+                          if (myCategories.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 16),
+                              child: SizedBox(
+                                height: 38,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: EdgeInsets.symmetric(horizontal: hp),
+                                  children: [
+                                    _chipFor(null, tr('all'), pendingAll),
+                                    for (final c in myCategories) ...[
+                                      const SizedBox(width: 8),
+                                      _chipFor(c, c, pendingAll),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 8),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            )),
-          ),
-        ],
-      )),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
   Widget _chipFor(String? c, String label, List<Deadline> pending) {
     return _FilterChip(
-        label: label,
-        count: _countFor(pending, c),
-        selected: _filter == c,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          setState(() => _filter = c);
-        },
+      label: label,
+      count: _countFor(pending, c),
+      selected: _filter == c,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _filter = c);
+      },
     );
   }
 
@@ -318,11 +330,7 @@ fontFamilyFallback: const ['Vazirmatn'],
           child: Column(
             children: [
               if (_filter == null && completed.isNotEmpty) ...[
-                LivaIconView(
-                  LivaIcons.checkCircle,
-                  color: P.text,
-                  size: 32,
-                ),
+                LivaIconView(LivaIcons.checkCircle, color: P.text, size: 32),
                 const SizedBox(height: 10),
               ],
               Text(
@@ -436,7 +444,7 @@ class _FilterChip extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                        fontSize: 12.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color: selected ? P.onAccent : _primary,
                     ),
@@ -447,10 +455,12 @@ class _FilterChip extends StatelessWidget {
                       '$count',
                       style: TextStyle(
                         fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                        fontFamilyFallback: const ['Vazirmatn'],
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: selected ? P.onAccent.withValues(alpha: 0.6) : _muted,
+                        color: selected
+                            ? P.onAccent.withValues(alpha: 0.6)
+                            : _muted,
                       ),
                     ),
                   ],
@@ -533,134 +543,141 @@ class _DeadlineCard extends StatelessWidget {
       child: PressScale(
         scale: 0.985,
         child: SwipeTile(
-        id: d.id,
-        radius: 24,
-        done: done,
-        onDelete: onDelete,
-        onToggle: onToggle,
-        child: Material(
-          color: _card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: _border),
-          ),
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 4,
-                        height: 24,
-                        decoration: BoxDecoration(
-                          color: done ? _muted : stripe,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      GestureDetector(
-                        onTap: onToggle,
-                        behavior: HitTestBehavior.opaque,
-                        child: Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: AnimatedContainer(
-                            duration: Fx.d(180),
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(8),
-                              color: done ? P.text : Colors.transparent,
-                              border: Border.all(
-                                color: done ? P.text : P.textSec,
-                                width: 1.8,
-                              ),
-                            ),
-                            child: popCheck(done, LivaIconView(
-                                    LivaIcons.check,
-                                    color: P.onAccent,
-                                    size: 18,
-                                  )),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          d.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: done ? P.textSec : _primary,
-                          ),
-                        ),
-                      ),
-                      if (d.repeat != DeadlineRepeat.none) ...[
-                        const SizedBox(width: 8),
-                        LivaIconView(LivaIcons.repeat, size: 17, color: _muted),
-                      ],
-                      const SizedBox(width: 8),
-                      if (d.category.isNotEmpty)
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 90),
-                          child: Text(
-                            d.category,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12, color: _muted),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
-                    decoration: BoxDecoration(
-                      color: urgent ? _red.withValues(alpha: 0.12) : _chip,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
+          id: d.id,
+          radius: 24,
+          done: done,
+          onDelete: onDelete,
+          onToggle: onToggle,
+          child: Material(
+            color: _card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(color: _border),
+            ),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    Row(
                       children: [
-                        LivaIconView(
-                          LivaIcons.calendar,
-                          size: 22,
-                          color: urgent ? _red : _primary,
+                        Container(
+                          width: 4,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: done ? _muted : stripe,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
                         const SizedBox(width: 10),
-                        Flexible(
+                        GestureDetector(
+                          onTap: onToggle,
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: AnimatedContainer(
+                              duration: Fx.d(180),
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                color: done ? P.text : Colors.transparent,
+                                border: Border.all(
+                                  color: done ? P.text : P.textSec,
+                                  width: 1.8,
+                                ),
+                              ),
+                              child: popCheck(
+                                done,
+                                LivaIconView(
+                                  LivaIcons.check,
+                                  color: P.onAccent,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
                           child: Text(
-                            '${daysText(days)}$timeText',
+                            d.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w500,
-                              color: urgent ? _red : _primary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: done ? P.textSec : _primary,
                             ),
                           ),
                         ),
-                        const Spacer(),
-                        if (d.amount != null)
-                          Text(
-                            formatAmount(d.amount!),
-                            style: TextStyle(fontSize: 14.5, color: _primary),
+                        if (d.repeat != DeadlineRepeat.none) ...[
+                          const SizedBox(width: 8),
+                          LivaIconView(
+                            LivaIcons.repeat,
+                            size: 17,
+                            color: _muted,
+                          ),
+                        ],
+                        const SizedBox(width: 8),
+                        if (d.category.isNotEmpty)
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 90),
+                            child: Text(
+                              d.category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: _muted),
+                            ),
                           ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 15,
+                      ),
+                      decoration: BoxDecoration(
+                        color: urgent ? _red.withValues(alpha: 0.12) : _chip,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          LivaIconView(
+                            LivaIcons.calendar,
+                            size: 22,
+                            color: urgent ? _red : _primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              '${daysText(days)}$timeText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w500,
+                                color: urgent ? _red : _primary,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          if (d.amount != null)
+                            Text(
+                              formatAmount(d.amount!),
+                              style: TextStyle(fontSize: 14.5, color: _primary),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -694,7 +711,11 @@ class _CompletedHeader extends StatelessWidget {
             AnimatedRotation(
               turns: expanded ? 0 : -0.25,
               duration: Fx.d(180),
-              child: LivaIconView(LivaIcons.chevronDown, color: _secondary, size: 24),
+              child: LivaIconView(
+                LivaIcons.chevronDown,
+                color: _secondary,
+                size: 24,
+              ),
             ),
           ],
         ),
@@ -788,7 +809,9 @@ class DeadlineDetailView extends StatelessWidget {
                 ),
                 InfoItem(
                   tr('amount'),
-                  d.amount == null ? tr('not_recorded') : formatAmount(d.amount!),
+                  d.amount == null
+                      ? tr('not_recorded')
+                      : formatAmount(d.amount!),
                   dim: d.amount == null,
                 ),
                 InfoItem(

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../data/stores/money_store.dart' show Kind, MoneyStore, Tx;
@@ -17,8 +18,11 @@ class DashFinance {
 Future<DashFinance> loadDashFinance() async {
   final all = await MoneyStore().load();
   final now = Jalali.now();
-  final month = all.where((x) => x.jalali.year == now.year && x.jalali.month == now.month);
-  double sum(Iterable<Tx> l, Kind k) => l.where((x) => x.kind == k).fold(0.0, (s, x) => s + x.amount);
+  final month = all.where(
+    (x) => x.jalali.year == now.year && x.jalali.month == now.month,
+  );
+  double sum(Iterable<Tx> l, Kind k) =>
+      l.where((x) => x.kind == k).fold(0.0, (s, x) => s + x.amount);
   final recent = [...all]..sort((a, b) => b.date.compareTo(a.date));
   return DashFinance(
     sum(all, Kind.income) - sum(all, Kind.expense) - sum(all, Kind.saving),

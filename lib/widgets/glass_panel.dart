@@ -6,9 +6,56 @@ import '../core/settings/fx.dart';
 import '../core/theme/palette.dart';
 import 'glass_filter.dart';
 
-/// Android 17 style frosted glass: blur + a little saturation boost on what
-/// is behind, a translucent tint and a thin edge. Used by the bottom bar,
-/// every sheet and every menu so they all look the same.
+/// The nav bar's material, shared by every menu, sheet and dialog. With blur
+/// on it frosts what is behind; with blur off it is the same shape, just matte.
+class NavGlass extends StatelessWidget {
+  final BorderRadius radius;
+  final Widget child;
+
+  const NavGlass({super.key, required this.radius, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final blur = Fx.glass;
+    final tint = !blur
+        ? Color.alphaBlend(P.ov(P.light ? 0.03 : 0.06), P.bgDeep)
+        : P.light
+        ? Colors.white.withValues(alpha: 0.62)
+        : const Color(0xFF202124).withValues(alpha: 0.48);
+    final body = DecoratedBox(
+      decoration: BoxDecoration(
+        color: tint,
+        borderRadius: radius,
+        border: Border.all(color: P.ov(0.08), width: 0.8),
+      ),
+      child: child,
+    );
+    final panel = ClipRRect(
+      borderRadius: radius,
+      child: blur
+          ? BackdropFilter(
+              filter: GlassFilter.blur(22, saturation: 1.8),
+              child: body,
+            )
+          : body,
+    );
+    if (!P.light) return panel;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: panel,
+    );
+  }
+}
+
 class GlassPanel extends StatelessWidget {
   final double radius;
   final BorderRadius? borderRadius;
@@ -21,65 +68,74 @@ class GlassPanel extends StatelessWidget {
     required this.child,
   });
 
-  static final ImageFilter _filter = GlassFilter.blur(28, saturation: 1.7);
+  @override
+  Widget build(BuildContext context) => NavGlass(
+    radius: borderRadius ?? BorderRadius.circular(radius),
+    child: child,
+  );
+}
+
+/// An [AlertDialog] look-alike on the shared glass material.
+class GlassDialog extends StatelessWidget {
+  final Widget? title;
+  final Widget? content;
+  final List<Widget>? actions;
+
+  const GlassDialog({super.key, this.title, this.content, this.actions});
 
   @override
   Widget build(BuildContext context) {
-    final br = borderRadius ?? BorderRadius.circular(radius);
-
-    // Glass off: a plain solid surface with a thin edge (no blur, no shadow).
-    if (!Fx.glass) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: P.surface,
-          borderRadius: br,
-          border: Border.all(color: P.glassBorder, width: 0.8),
-        ),
-        child: ClipRRect(borderRadius: br, child: child),
-      );
-    }
-
-    final panel = CustomPaint(
-      foregroundPainter: GlassRimPainter(
-        br.topLeft.x,
-        P.light ? Colors.white.withValues(alpha: 0.95) : Colors.white.withValues(alpha: 0.26),
-        P.light ? Colors.black.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.06),
-        P.light ? Colors.black.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.32),
-      ),
-      child: ClipRRect(
-        borderRadius: br,
-        child: BackdropFilter(
-          filter: _filter,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: br,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [P.glassTop, P.glassBottom],
+    final theme = DialogTheme.of(context);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      shape: const RoundedRectangleBorder(),
+      child: GlassPanel(
+        radius: 26,
+        child: Material(
+          type: MaterialType.transparency,
+          child: IntrinsicWidth(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 20, 14, 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (title != null)
+                    DefaultTextStyle.merge(
+                      style:
+                          theme.titleTextStyle ??
+                          TextStyle(
+                            color: P.text,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                      child: title!,
+                    ),
+                  if (content != null)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: DefaultTextStyle.merge(
+                          style:
+                              theme.contentTextStyle ??
+                              TextStyle(color: P.textSec, fontSize: 14),
+                          child: content!,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    spacing: 4,
+                    children: actions ?? const [],
+                  ),
+                ],
               ),
             ),
-            child: child,
           ),
         ),
       ),
-    );
-
-    // In light mode the glass is almost white on a light page, so it gets a
-    // soft shadow to stay visible.
-    if (!P.light) return panel;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: br,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.10),
-            blurRadius: 18,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: panel,
     );
   }
 }
@@ -92,12 +148,7 @@ class SurfacePanel extends StatelessWidget {
   const SurfacePanel({super.key, required this.radius, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: P.sheet, borderRadius: radius),
-      child: ClipRRect(borderRadius: radius, child: child),
-    );
-  }
+  Widget build(BuildContext context) => NavGlass(radius: radius, child: child);
 }
 
 /// Grouped tiles: big radius outside, small radius between tiles.

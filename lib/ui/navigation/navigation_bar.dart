@@ -11,7 +11,11 @@ import '../../core/navigation/page_actions.dart';
 import '../../widgets/liva_icons.dart';
 import '../calendar/calendar_view.dart';
 import '../daily/add_page.dart';
+import '../../core/voice/asr_engine.dart';
+import '../../core/voice/voice_controller.dart';
+import '../voice/voice_dock.dart';
 import '../../core/settings/fx.dart';
+import '../../core/services/update_service.dart';
 import '../../widgets/glass_filter.dart';
 import '../../core/theme/palette.dart';
 
@@ -26,11 +30,9 @@ abstract final class _C {
   // so the blurred page shows through like Linear's expanded menu.
   // Light mode needs a denser glass: text and coloured bars behind it would
   // otherwise smudge the bar and the menu.
-  static Color get surface => Color.alphaBlend(
-    P.ov(P.light ? 0.035 : 0.06),
-    P.bgDeep,
-  ).withValues(alpha: P.light ? 0.90 : 0.80);
-  static Color get hairline => P.ov(0.08);
+  static Color get surface => P.light
+      ? Colors.white.withValues(alpha: 0.62)
+      : const Color(0xFF202124).withValues(alpha: 0.48);
 
   // Glass off: the same tint, fully opaque, no blur.
   static Color get solidSurface =>
@@ -38,31 +40,17 @@ abstract final class _C {
 
   // Soft 3D: light comes from above. A thin bright rim on the top edge, a
   // faint shade on the bottom edge, and a soft shadow under the glass.
-  static Color get rimTop => P.light
-      ? Colors.white.withValues(alpha: 0.95)
-      : Colors.white.withValues(alpha: 0.30);
-  static Color get rimBottom => P.light
-      ? Colors.black.withValues(alpha: 0.10)
-      : Colors.black.withValues(alpha: 0.35);
-  static Color get glazeTop =>
-      P.light ? Colors.white.withValues(alpha: 0.0) : Colors.white.withValues(alpha: 0.05);
-  static Color get glazeBottom =>
-      Colors.black.withValues(alpha: P.light ? 0.02 : 0.12);
   static Color get dropShadow =>
-      Colors.black.withValues(alpha: P.light ? 0.08 : 0.30);
+      Colors.black.withValues(alpha: P.light ? 0.10 : 0.28);
 
   /// The active tab / selected menu row: a flat, calm pill.
   /// Light mode = soft grey (never white), dark mode = faint white veil.
   /// No blurred shadow: cheap to paint, so the jelly animation stays smooth
   /// on old phones.
   static BoxDecoration raisedPill(double height) => BoxDecoration(
-        borderRadius: BorderRadius.circular(height),
-        color: P.light ? const Color(0xFFDFDFE6) : P.ov(0.11),
-        border: Border.all(
-          color: P.light ? P.ov(0.06) : Colors.white.withValues(alpha: 0.06),
-          width: 0.8,
-        ),
-      );
+    borderRadius: BorderRadius.circular(height),
+    color: P.light ? const Color(0x12000000) : P.ov(0.12),
+  );
 
   // Change the font in ONE place (family name from pubspec.yaml).
   static const fontFamily = 'inter';
@@ -99,7 +87,8 @@ class _NavigationbarviewState extends State<Navigationbarview>
   static const double _barOuterHeight = _barHeight + _barPadding * 2; // 56
   static const double _createSize = 56;
   static const double _createGap = 12;
-  static const double _maxWidth = 4 * 64 + _barPadding * 2 + _createSize + _createGap; // 332
+  static const double _maxWidth =
+      4 * 64 + _barPadding * 2 + _createSize + _createGap; // 332
   static const double _rowExtent = 50; // 46 pill + 2 + 2
   static const double _menuVerticalPadding = 8; // 4 top + 4 bottom
 
@@ -180,13 +169,200 @@ class _NavigationbarviewState extends State<Navigationbarview>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this);
+    _voice.addListener(_onVoiceChanged);
+    UpdateService.availableUpdate.addListener(_onUpdateAvailable);
+  }
 
+  void _onVoiceChanged() {
+    if (_voice.phase == VoicePhase.starting) _dismissMenu();
+    if (mounted) setState(() {});
+  }
+
+  void _onUpdateAvailable() {
+    final release = UpdateService.availableUpdate.value;
+    if (release == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('${tr('update_available')} ${release.version}'),
+            action: SnackBarAction(
+              label: tr('check_update'),
+              onPressed: () => _openUpdateDialog(release),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    });
   }
 
   @override
   void dispose() {
+    UpdateService.availableUpdate.removeListener(_onUpdateAvailable);
+    _voice.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _openUpdateDialog(UpdateRelease release) async {
+    var downloading = false;
+    var received = 0;
+    var total = 0;
+    var speed = 0.0;
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      barrierLabel: tr('update_center'),
+      barrierColor: Colors.black.withValues(alpha: 0.58),
+      transitionDuration: const Duration(milliseconds: 320),
+      pageBuilder: (dialogContext, animation, secondaryAnimation) =>
+          StatefulBuilder(
+            builder: (ctx, refresh) {
+              String size(int bytes) => bytes < 1024 * 1024
+                  ? '${(bytes / 1024).toStringAsFixed(0)} KB'
+                  : '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+              Future<void> download() async {
+                refresh(() {
+                  downloading = true;
+                  received = 0;
+                  total = 0;
+                });
+                try {
+                  await UpdateService.downloadAndInstall(
+                    release,
+                    onProgress: (r, t, s) {
+                      if (ctx.mounted) {
+                        refresh(() {
+                          received = r;
+                          total = t;
+                          speed = s;
+                        });
+                      }
+                    },
+                  );
+                } catch (error) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(
+                      // ignore: use_build_context_synchronously
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(error.toString())));
+                  }
+                } finally {
+                  if (ctx.mounted) refresh(() => downloading = false);
+                }
+              }
+
+              final progress = total > 0
+                  ? (received / total).clamp(0.0, 1.0).toDouble()
+                  : null;
+              return Center(
+                child: Material(
+                  color: P.bgDeep,
+                  borderRadius: BorderRadius.circular(28),
+                  clipBehavior: Clip.antiAlias,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 380,
+                      maxHeight: 560,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tr('update_available'),
+                                  style: TextStyle(
+                                    color: P.textDim,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: downloading
+                                    ? null
+                                    : () => Navigator.pop(ctx),
+                                icon: const Icon(Icons.close),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            'Liva ${release.version}',
+                            style: TextStyle(
+                              color: P.text,
+                              fontSize: 25,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          if (release.notes.isNotEmpty)
+                            Flexible(
+                              child: SingleChildScrollView(
+                                child: Text(
+                                  release.notes,
+                                  style: TextStyle(color: P.text, height: 1.5),
+                                ),
+                              ),
+                            ),
+                          if (downloading) ...[
+                            const SizedBox(height: 22),
+                            LinearProgressIndicator(value: progress),
+                            const SizedBox(height: 8),
+                            Text(
+                              total > 0
+                                  ? '${size(received)} / ${size(total)}'
+                                  : size(received),
+                              style: TextStyle(color: P.textDim, fontSize: 12),
+                            ),
+                            if (speed > 0)
+                              Text(
+                                '${size(speed.round())}/s',
+                                style: TextStyle(
+                                  color: P.textDim,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: downloading ? null : download,
+                              child: Text(
+                                downloading
+                                    ? tr('downloading')
+                                    : tr('update_download'),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curve = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+        );
+        return FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.86, end: 1).animate(curve),
+            child: child,
+          ),
+        );
+      },
+    );
   }
 
   // ---- Open / close with spring ----------------------------------------
@@ -313,10 +489,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
     final builder = routes[route];
 
     if (builder == null) {
-      return Scaffold(
-        backgroundColor: _C.background,
-        body: SizedBox.expand(),
-      );
+      return Scaffold(backgroundColor: _C.background, body: SizedBox.expand());
     }
 
     final page = Builder(builder: builder);
@@ -340,6 +513,9 @@ class _NavigationbarviewState extends State<Navigationbarview>
     }
   }
 
+  // Holding «+» speaks instead of typing: works on every page.
+  final VoiceController _voice = VoiceController();
+
   // ---- Add page (iOS-style sheet) --------------------------------------
 
   Future<void> _openAddPage({Jalali? date}) async {
@@ -349,7 +525,8 @@ class _NavigationbarviewState extends State<Navigationbarview>
     await showIosSheet<void>(
       context,
       AddPage(
-        date: date ??
+        date:
+            date ??
             (_allItems[_selectedIndex].route == '/Dashboard'
                 ? Jalali.now()
                 : CalendarView.sharedSelectedDate.value),
@@ -362,11 +539,13 @@ class _NavigationbarviewState extends State<Navigationbarview>
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _selectedIndex == 0 && !_isExpanded,
+      canPop: _selectedIndex == 0 && !_isExpanded && !_voice.active,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
 
-        if (_isExpanded) {
+        if (_voice.active) {
+          _voice.close();
+        } else if (_isExpanded) {
           _dismissMenu();
         } else {
           _selectItem(0);
@@ -375,48 +554,78 @@ class _NavigationbarviewState extends State<Navigationbarview>
       child: Scaffold(
         // Black behind the scaled-down page, like iOS.
         backgroundColor: const Color(0xFF000000),
-        body: ValueListenableBuilder<double>(
-          valueListenable: iosSheetProgress,
-          child: _buildContent(),
-          builder: (context, t, child) {
-            final topInset = MediaQuery.paddingOf(context).top;
-            final radius = 36 * t;
-            return Transform.translate(
-              offset: Offset(0, topInset * 0.5 * t),
-              child: Transform.scale(
-                scale: 1 - 0.08 * t,
-                alignment: Alignment.topCenter,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(radius),
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: ValueListenableBuilder<double>(
+                valueListenable: iosSheetProgress,
+                child: _buildContent(),
+                builder: (context, t, child) {
+                  final topInset = MediaQuery.paddingOf(context).top;
+                  final radius = 36 * t;
+                  return Transform.translate(
+                    offset: Offset(0, topInset * 0.5 * t),
+                    child: Transform.scale(
+                      scale: 1 - 0.08 * t,
+                      alignment: Alignment.topCenter,
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          // The page is drawn once into its own layer; the
-                          // shrinking only transforms that layer, so heavy
-                          // pages (Money, Deadlines) stay smooth.
-                          RepaintBoundary(child: child!),
-                          // Page behind gets a little darker.
-                          IgnorePointer(
-                            child: ColoredBox(
-                              color: Colors.black.withValues(alpha: 0.35 * t),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(radius),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                // The page is drawn once into its own layer; the
+                                // shrinking only transforms that layer, so heavy
+                                // pages (Money, Deadlines) stay smooth.
+                                RepaintBoundary(child: child!),
+                                // Page behind gets a little darker.
+                                IgnorePointer(
+                                  child: ColoredBox(
+                                    color: Colors.black.withValues(
+                                      alpha: 0.35 * t,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
+                          ),
+                          // Always-round corners, whatever the page contains.
+                          SheetCornerMask(
+                            radius: radius,
+                            color: const Color(0xFF000000),
                           ),
                         ],
                       ),
                     ),
-                    // Always-round corners, whatever the page contains.
-                    SheetCornerMask(
-                      radius: radius,
-                      color: const Color(0xFF000000),
+                  );
+                },
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.viewPaddingOf(context).top + 12,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, 0.65, 1],
+                      colors: [
+                        P.bg.withValues(alpha: 0.96),
+                        P.bg.withValues(alpha: 0.82),
+                        P.bg.withValues(alpha: 0),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );
@@ -439,6 +648,48 @@ class _NavigationbarviewState extends State<Navigationbarview>
               ],
             ),
           ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: MediaQuery.viewPaddingOf(context).bottom + 34,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      P.bg.withValues(alpha: 0),
+                      P.bg.withValues(alpha: 0.85),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top + 18,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, 0.55, 1],
+                    colors: [
+                      P.bg,
+                      P.bg.withValues(alpha: 0.8),
+                      P.bg.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
           Positioned.fill(
             child: AnimatedBuilder(
               animation: _controller,
@@ -449,9 +700,7 @@ class _NavigationbarviewState extends State<Navigationbarview>
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _dismissMenu,
-                    child: ColoredBox(
-                      color: Colors.transparent,
-                    ),
+                    child: ColoredBox(color: Colors.transparent),
                   ),
                 );
               },
@@ -463,13 +712,85 @@ class _NavigationbarviewState extends State<Navigationbarview>
             bottom: 8,
             child: SafeArea(top: false, child: _buildNavigation()),
           ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8 + _barOuterHeight + 10,
+            child: SafeArea(top: false, child: VoiceDock(controller: _voice)),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 76,
+            child: ValueListenableBuilder<UpdateRelease?>(
+              valueListenable: UpdateService.availableUpdate,
+              builder: (context, release, _) {
+                if (release == null || _isExpanded) {
+                  return const SizedBox.shrink();
+                }
+                return Center(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _openUpdateDialog(release);
+                    },
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: P.bgDeep,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.24),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFF64D9A0),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 9),
+                            Text(
+                              '${tr('update_available')}  ${release.version}',
+                              style: TextStyle(
+                                color: P.text,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildNavigation() {
-    final showCreate = _allItems[_selectedIndex].route != '/settings';
+    final showCreate =
+        _voice.active || _allItems[_selectedIndex].route != '/settings';
 
     // The "+" button and its gap take this much. Without the button
     // (Settings) the same width is split on both sides, so the bar keeps its
@@ -553,8 +874,14 @@ class _NavigationbarviewState extends State<Navigationbarview>
               alignment: AlignmentDirectional.centerEnd,
               child: showCreate
                   ? Padding(
-                      padding: const EdgeInsetsDirectional.only(start: _createGap),
-                      child: _CreateButton(visible: true, onTap: _onCreate),
+                      padding: const EdgeInsetsDirectional.only(
+                        start: _createGap,
+                      ),
+                      child: _CreateButton(
+                        visible: true,
+                        onTap: _onCreate,
+                        voice: _voice,
+                      ),
                     )
                   : null,
             ),
@@ -781,34 +1108,18 @@ class _LinearGlass extends StatelessWidget {
     return CustomPaint(
       // No blurred shadow when glass is off (cheaper to paint).
       painter: glass ? _GlassShadowPainter(radius, _C.dropShadow) : null,
-      foregroundPainter: _GlassRimPainter(
-        radius,
-        _C.rimTop,
-        _C.hairline,
-        _C.rimBottom,
-      ),
       child: ClipRRect(
         borderRadius: r,
         child: glass
             ? BackdropFilter(
-                filter: GlassFilter.blur(26, saturation: 1.8),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: _C.surface,
-                    borderRadius: r,
-                    // Light glaze on top, soft shade at the bottom: a gentle dome.
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [_C.glazeTop, const Color(0x00000000), _C.glazeBottom],
-                      stops: const [0.0, 0.5, 1.0],
-                    ),
-                  ),
-                  child: child,
-                ),
+                filter: GlassFilter.blur(22, saturation: 1.8),
+                child: ColoredBox(color: _C.surface, child: child),
               )
             : DecoratedBox(
-                decoration: BoxDecoration(color: _C.solidSurface, borderRadius: r),
+                decoration: BoxDecoration(
+                  color: _C.solidSurface,
+                  borderRadius: r,
+                ),
                 child: child,
               ),
       ),
@@ -832,17 +1143,25 @@ class _GlassShadowPainter extends CustomPainter {
     );
     final outside = Path.combine(
       PathOperation.difference,
-      Path()..addRect(Rect.fromLTWH(-80, -80, size.width + 160, size.height + 160)),
+      Path()
+        ..addRect(Rect.fromLTWH(-80, -80, size.width + 160, size.height + 160)),
       Path()..addRRect(rrect),
     );
     canvas.save();
     canvas.clipPath(outside);
-    canvas.drawRRect(
-      rrect.shift(const Offset(0, 6)),
+    void shadow(double dy, double blur, Color c) => canvas.drawRRect(
+      rrect.shift(Offset(0, dy)),
       Paint()
-        ..color = color
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+        ..color = c
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, blur),
     );
+    if (P.light) {
+      // A wide ambient shadow plus a faint contact shadow: soft, no ring.
+      shadow(10, 18, color);
+      shadow(2, 4, Colors.black.withValues(alpha: 0.04));
+    } else {
+      shadow(6, 10, color);
+    }
     canvas.restore();
   }
 
@@ -851,50 +1170,22 @@ class _GlassShadowPainter extends CustomPainter {
       old.radius != radius || old.color != color;
 }
 
-/// 1px rim: bright on top, fading to a faint line at the bottom.
-class _GlassRimPainter extends CustomPainter {
-  final double radius;
-  final Color top;
-  final Color mid;
-  final Color bottom;
-
-  const _GlassRimPainter(this.radius, this.top, this.mid, this.bottom);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.5),
-      Radius.circular(radius - 0.5),
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [top, mid, bottom],
-          stops: const [0.0, 0.45, 1.0],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GlassRimPainter old) =>
-      old.radius != radius ||
-      old.top != top ||
-      old.mid != mid ||
-      old.bottom != bottom;
-}
-
 /// Tiny press feedback (replaces the ripple, which Linear does not have).
 class _PressScale extends StatefulWidget {
   final VoidCallback? onTap;
   final Widget child;
 
-  const _PressScale({required this.onTap, required this.child});
+  final GestureLongPressStartCallback? onLongPressStart;
+  final GestureLongPressMoveUpdateCallback? onLongPressMove;
+  final VoidCallback? onLongPressEnd;
+
+  const _PressScale({
+    required this.onTap,
+    required this.child,
+    this.onLongPressStart,
+    this.onLongPressMove,
+    this.onLongPressEnd,
+  });
 
   @override
   State<_PressScale> createState() => _PressScaleState();
@@ -907,6 +1198,15 @@ class _PressScaleState extends State<_PressScale> {
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onLongPressStart: widget.onLongPressStart,
+      onLongPressMoveUpdate: widget.onLongPressMove,
+      onLongPressEnd: widget.onLongPressEnd == null
+          ? null
+          : (_) {
+              setState(() => _down = false);
+              widget.onLongPressEnd!();
+            },
+      onLongPressCancel: widget.onLongPressEnd,
       onTapDown: (_) => setState(() => _down = true),
       onTapUp: (_) => setState(() => _down = false),
       onTapCancel: () => setState(() => _down = false),
@@ -934,9 +1234,7 @@ class _MainTab extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Center(
-        child: LivaIconView(item.icon, size: 27, color: _C.active),
-      ),
+      child: Center(child: LivaIconView(item.icon, size: 27, color: _C.active)),
     );
   }
 }
@@ -1033,7 +1331,11 @@ class _ListRow extends StatelessWidget {
                     width: 24,
                     height: 24,
                     child: Center(
-                      child: LivaIconView(item.icon, size: 24, color: _C.active),
+                      child: LivaIconView(
+                        item.icon,
+                        size: 24,
+                        color: _C.active,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -1049,7 +1351,9 @@ class _ListRow extends StatelessWidget {
                         fontSize: 16,
                         height: 1.15,
                         letterSpacing: -0.2,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                       ),
                     ),
                   ),
@@ -1066,41 +1370,116 @@ class _ListRow extends StatelessWidget {
 class _CreateButton extends StatelessWidget {
   final bool visible;
   final VoidCallback? onTap;
+  final VoiceController voice;
 
-  const _CreateButton({required this.visible, required this.onTap});
+  const _CreateButton({
+    required this.visible,
+    required this.onTap,
+    required this.voice,
+  });
 
   @override
   Widget build(BuildContext context) {
+    const size = _NavigationbarviewState._createSize;
+    final review = voice.phase == VoicePhase.review;
+    final listening = voice.active && !review;
+    final ready = review && voice.canSave;
+
+    // ＋ → mic while held → spinner → ✓
+    final Widget icon = switch (voice.phase) {
+      VoicePhase.idle => LivaIconView(
+        LivaIcons.add,
+        key: const ValueKey('add'),
+        size: 24,
+        color: _C.active,
+      ),
+      VoicePhase.starting || VoicePhase.recording => Icon(
+        Icons.mic_rounded,
+        key: const ValueKey('mic'),
+        size: 26,
+        color: P.onAccent,
+      ),
+      VoicePhase.working => SizedBox.square(
+        key: const ValueKey('busy'),
+        dimension: 22,
+        child: CircularProgressIndicator(strokeWidth: 2.5, color: P.onAccent),
+      ),
+      VoicePhase.review => Icon(
+        Icons.check_rounded,
+        key: const ValueKey('check'),
+        size: 28,
+        color: P.onAccent,
+      ),
+    };
+    final face = AnimatedSwitcher(
+      duration: Fx.d(240),
+      switchInCurve: Curves.easeOutBack,
+      transitionBuilder: (child, a) => ScaleTransition(scale: a, child: child),
+      child: icon,
+    );
+
     return IgnorePointer(
       ignoring: !visible,
       child: AnimatedScale(
         scale: visible ? 1 : 0,
         duration: Fx.d(220),
         curve: Curves.easeOutBack,
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: Fx.d(160),
-          child: Semantics(
-            button: true,
-            label: tr('nav_create'),
-            child: Tooltip(
-              message: tr('nav_create'),
-              child: _PressScale(
-                onTap: onTap,
-                // Same height as the bar, centred on the same line.
-                child: SizedBox(
-                  width: _NavigationbarviewState._createSize,
-                  height: _NavigationbarviewState._createSize,
-                  child: _LinearGlass(
-                    radius: _NavigationbarviewState._createSize / 2,
-                    child: Center(
-                      child: LivaIconView(
-                        LivaIcons.add,
-                        size: 24,
-                        color: _C.active,
+        child: Semantics(
+          button: true,
+          label: tr('nav_create'),
+          child: _PressScale(
+            onTap: voice.active ? (ready ? voice.save : null) : onTap,
+            onLongPressStart: AsrEngine.supported ? (_) => voice.press() : null,
+            onLongPressMove: AsrEngine.supported
+                ? (d) => voice.drag(d.offsetFromOrigin.dy)
+                : null,
+            onLongPressEnd: AsrEngine.supported ? voice.release : null,
+            child: AnimatedScale(
+              scale: listening ? 1.14 : 1,
+              duration: Fx.d(300),
+              curve: Curves.easeOutBack,
+              child: SizedBox(
+                width: size,
+                height: size,
+                child: Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    // A halo that follows the voice.
+                    ValueListenableBuilder<double>(
+                      valueListenable: voice.level,
+                      builder: (context, v, _) => AnimatedScale(
+                        scale: 1 + v * 0.55,
+                        duration: const Duration(milliseconds: 90),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: P.accent.withValues(
+                              alpha: voice.phase == VoicePhase.recording
+                                  ? 0.18
+                                  : 0,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    _LinearGlass(
+                      radius: size / 2,
+                      child: const SizedBox.expand(),
+                    ),
+                    AnimatedContainer(
+                      duration: Fx.d(220),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: P.accent.withValues(
+                          alpha: !voice.active
+                              ? 0
+                              : (review && !ready ? 0.4 : 1),
+                        ),
+                      ),
+                    ),
+                    Center(child: face),
+                  ],
                 ),
               ),
             ),

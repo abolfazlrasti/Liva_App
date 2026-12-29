@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/storage/app_storage.dart';
 import '../theme/palette.dart';
 import '../notifications/notifications.dart';
+import '../services/update_service.dart';
 import 'fx.dart';
 
 /// User settings: theme (system / light / dark), language (en / fa) and
@@ -47,6 +48,7 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
     if (v == (false, false, false, false)) return FxPreset.lite;
     return FxPreset.custom;
   }
+
   bool get welcomeSeen => _welcomeSeen;
   bool _welcomeSeen = false;
   Locale get locale => Locale(_lang);
@@ -86,6 +88,11 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangePlatformBrightness() {
     if (_themeMode == ThemeMode.system) _apply();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) UpdateService.checkIfDue();
   }
 
   void _syncPalette() {
@@ -155,7 +162,12 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
       case FxPreset.balanced:
         return setFx(glass: false, nav: true, transitions: true, micro: true);
       case FxPreset.lite:
-        return setFx(glass: false, nav: false, transitions: false, micro: false);
+        return setFx(
+          glass: false,
+          nav: false,
+          transitions: false,
+          micro: false,
+        );
       case FxPreset.custom:
         return;
     }
@@ -181,5 +193,4 @@ class AppSettings extends ChangeNotifier with WidgetsBindingObserver {
       await AppStorage.writeBool(_kFxMicro, _fxMicro);
     } catch (_) {}
   }
-
 }

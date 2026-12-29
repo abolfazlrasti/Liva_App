@@ -30,43 +30,164 @@ class LivaCalendar {
   static const int defaultHijriOffsetDays = 0;
 
   static const Set<int> _correctionYears = {
-    1502, 1601, 1634, 1667, 1700, 1733, 1766, 1799, 1832, 1865,
-    1898, 1931, 1964, 1997, 2030, 2059, 2063, 2096, 2129, 2158,
-    2162, 2191, 2195, 2224, 2228, 2257, 2261, 2290, 2294, 2323,
-    2327, 2356, 2360, 2389, 2393, 2422, 2426, 2455, 2459, 2488,
-    2492, 2521, 2525, 2554, 2558, 2587, 2591, 2620, 2624, 2653,
-    2657, 2686, 2690, 2719, 2723, 2748, 2752, 2756, 2781, 2785,
-    2789, 2818, 2822, 2847, 2851, 2855, 2880, 2884, 2888, 2913,
-    2917, 2921, 2946, 2950, 2954, 2979, 2983, 2987,
+    1502,
+    1601,
+    1634,
+    1667,
+    1700,
+    1733,
+    1766,
+    1799,
+    1832,
+    1865,
+    1898,
+    1931,
+    1964,
+    1997,
+    2030,
+    2059,
+    2063,
+    2096,
+    2129,
+    2158,
+    2162,
+    2191,
+    2195,
+    2224,
+    2228,
+    2257,
+    2261,
+    2290,
+    2294,
+    2323,
+    2327,
+    2356,
+    2360,
+    2389,
+    2393,
+    2422,
+    2426,
+    2455,
+    2459,
+    2488,
+    2492,
+    2521,
+    2525,
+    2554,
+    2558,
+    2587,
+    2591,
+    2620,
+    2624,
+    2653,
+    2657,
+    2686,
+    2690,
+    2719,
+    2723,
+    2748,
+    2752,
+    2756,
+    2781,
+    2785,
+    2789,
+    2818,
+    2822,
+    2847,
+    2851,
+    2855,
+    2880,
+    2884,
+    2888,
+    2913,
+    2917,
+    2921,
+    2946,
+    2950,
+    2954,
+    2979,
+    2983,
+    2987,
   };
 
   static const List<String> persianMonths = [
-    'فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور',
-    'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند',
+    'فروردین',
+    'اردیبهشت',
+    'خرداد',
+    'تیر',
+    'مرداد',
+    'شهریور',
+    'مهر',
+    'آبان',
+    'آذر',
+    'دی',
+    'بهمن',
+    'اسفند',
   ];
 
   static const List<String> persianMonthsEn = [
-    'Farvardin', 'Ordibehesht', 'Khordad', 'Tir', 'Mordad', 'Shahrivar',
-    'Mehr', 'Aban', 'Azar', 'Dey', 'Bahman', 'Esfand',
+    'Farvardin',
+    'Ordibehesht',
+    'Khordad',
+    'Tir',
+    'Mordad',
+    'Shahrivar',
+    'Mehr',
+    'Aban',
+    'Azar',
+    'Dey',
+    'Bahman',
+    'Esfand',
   ];
 
   static const List<String> weekdaysFa = [
-    'شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه',
+    'شنبه',
+    'یکشنبه',
+    'دوشنبه',
+    'سه‌شنبه',
+    'چهارشنبه',
+    'پنجشنبه',
+    'جمعه',
   ];
 
   static const List<String> weekdaysEn = [
-    'Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday',
+    'Saturday',
+    'Sunday',
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
   ];
 
   static const List<String> hijriMonthsFa = [
-    'محرم', 'صفر', 'ربیع‌الاول', 'ربیع‌الثانی', 'جمادی‌الاول', 'جمادی‌الثانی',
-    'رجب', 'شعبان', 'رمضان', 'شوال', 'ذی‌القعده', 'ذی‌الحجه',
+    'محرم',
+    'صفر',
+    'ربیع‌الاول',
+    'ربیع‌الثانی',
+    'جمادی‌الاول',
+    'جمادی‌الثانی',
+    'رجب',
+    'شعبان',
+    'رمضان',
+    'شوال',
+    'ذی‌القعده',
+    'ذی‌الحجه',
   ];
 
   static const List<String> hijriMonthsEn = [
-    'Muharram', 'Safar', 'Rabi al-Awwal', 'Rabi al-Thani',
-    'Jumada al-Awwal', 'Jumada al-Thani', 'Rajab', 'Shaban', 'Ramadan',
-    'Shawwal', 'Dhu al-Qadah', 'Dhu al-Hijjah',
+    'Muharram',
+    'Safar',
+    'Rabi al-Awwal',
+    'Rabi al-Thani',
+    'Jumada al-Awwal',
+    'Jumada al-Thani',
+    'Rajab',
+    'Shaban',
+    'Ramadan',
+    'Shawwal',
+    'Dhu al-Qadah',
+    'Dhu al-Hijjah',
   ];
 
   static int _floorDiv(int value, int divisor) {
@@ -103,8 +224,11 @@ class LivaCalendar {
   }
 
   static bool isValidPersianDate(int year, int month, int day) {
-    if (year < minPersianYear || year > maxPersianYear ||
-        month < 1 || month > 12 || day < 1) {
+    if (year < minPersianYear ||
+        year > maxPersianYear ||
+        month < 1 ||
+        month > 12 ||
+        day < 1) {
       return false;
     }
     return day <= daysInPersianMonth(year, month);
@@ -114,9 +238,7 @@ class LivaCalendar {
     if (year < minPersianYear - 1 || year > maxPersianYear + 1) {
       throw RangeError('Persian year boundary outside supported range.');
     }
-    var jdn = persianEpochJdn +
-        365 * (year - 1) +
-        _floorDiv(8 * year + 21, 33);
+    var jdn = persianEpochJdn + 365 * (year - 1) + _floorDiv(8 * year + 21, 33);
     if (_correctionYears.contains(year - 1)) jdn--;
     return jdn;
   }
@@ -216,8 +338,7 @@ class LivaCalendar {
   static HijriCalendar hijriFromJdn(
     int jdn, {
     int offsetDays = defaultHijriOffsetDays,
-  }) =>
-      HijriCalendar.fromJdn(jdn, offsetDays: offsetDays);
+  }) => HijriCalendar.fromJdn(jdn, offsetDays: offsetDays);
 
   static int hijriToJdn(int year, int month, int day) =>
       HijriCalendar.toJdn(year, month, day);
@@ -246,13 +367,13 @@ class Jalali {
 
   const Jalali._raw(this.year, this.month, this.day);
 
-  factory Jalali.fromDateTime(DateTime date) => LivaCalendar.fromGregorian(date);
+  factory Jalali.fromDateTime(DateTime date) =>
+      LivaCalendar.fromGregorian(date);
   factory Jalali.now() => Jalali.fromDateTime(DateTime.now());
 
   int get monthLength => LivaCalendar.daysInPersianMonth(year, month);
-  int get weekDay => LivaCalendar.weekdayFromJdn(
-        LivaCalendar.persianToJdn(year, month, day),
-      );
+  int get weekDay =>
+      LivaCalendar.weekdayFromJdn(LivaCalendar.persianToJdn(year, month, day));
   int get dayOfYear =>
       LivaCalendar.persianToJdn(year, month, day) -
       LivaCalendar.persianToJdn(year, 1, 1) +
@@ -276,8 +397,15 @@ class Jalali {
     final index = year * 12 + month - 1 + months;
     final targetYear = index ~/ 12;
     final targetMonth = index % 12 + 1;
-    final targetLength = LivaCalendar.daysInPersianMonth(targetYear, targetMonth);
-    return Jalali(targetYear, targetMonth, day > targetLength ? targetLength : day);
+    final targetLength = LivaCalendar.daysInPersianMonth(
+      targetYear,
+      targetMonth,
+    );
+    return Jalali(
+      targetYear,
+      targetMonth,
+      day > targetLength ? targetLength : day,
+    );
   }
 
   Jalali addYears(int years) {
@@ -327,8 +455,9 @@ class GregorianDate {
   DateTime toUtcDateTime() => DateTime.utc(year, month, day);
   GregorianDate addDays(int days) => LivaCalendar.addGregorianDays(this, days);
   Jalali toJalali() => LivaCalendar.persianFromJdn(julianDayNumber);
-  HijriCalendar toHijri({int offsetDays = LivaCalendar.defaultHijriOffsetDays}) =>
-      HijriCalendar.fromJdn(julianDayNumber, offsetDays: offsetDays);
+  HijriCalendar toHijri({
+    int offsetDays = LivaCalendar.defaultHijriOffsetDays,
+  }) => HijriCalendar.fromJdn(julianDayNumber, offsetDays: offsetDays);
 
   @override
   bool operator ==(Object other) =>
@@ -368,8 +497,7 @@ class HijriCalendar {
   factory HijriCalendar.fromDate(
     DateTime date, {
     int offsetDays = LivaCalendar.defaultHijriOffsetDays,
-  }) =>
-      LivaCalendar.toHijri(date, offsetDays: offsetDays);
+  }) => LivaCalendar.toHijri(date, offsetDays: offsetDays);
 
   factory HijriCalendar.fromJdn(
     int jdn, {
@@ -425,11 +553,11 @@ class HijriCalendar {
     return HijriAstronomy.monthStartJdn(year, month) + day - 1;
   }
 
-  static int daysInYear(int year) => _startOfYear(year + 1) - _startOfYear(year);
+  static int daysInYear(int year) =>
+      _startOfYear(year + 1) - _startOfYear(year);
 
   int get monthLength => daysInMonth(hYear, hMonth);
-  int get weekDay =>
-      LivaCalendar.weekdayFromJdn(toSourceJulianDayNumber());
+  int get weekDay => LivaCalendar.weekdayFromJdn(toSourceJulianDayNumber());
   bool get isLeapYear => isLeapYearForYear(hYear);
 
   int getDaysInMonth(int year, int month) => daysInMonth(year, month);
@@ -445,13 +573,12 @@ class HijriCalendar {
 
   GregorianDate toGregorian() =>
       LivaCalendar.gregorianFromJdn(toSourceJulianDayNumber());
-  Jalali toJalali() =>
-      LivaCalendar.persianFromJdn(toSourceJulianDayNumber());
+  Jalali toJalali() => LivaCalendar.persianFromJdn(toSourceJulianDayNumber());
 
   HijriCalendar addDays(int days) => HijriCalendar.fromJdn(
-        toSourceJulianDayNumber() + days,
-        offsetDays: offsetDays,
-      );
+    toSourceJulianDayNumber() + days,
+    offsetDays: offsetDays,
+  );
 
   @override
   bool operator ==(Object other) =>

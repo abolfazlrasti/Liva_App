@@ -47,8 +47,8 @@ class PaletteData {
     red: Color(0xFFFF7777),
     yellow: Color(0xFFFBBF24),
     green: Color(0xFF64D9A0),
-    glassTop: Color(0x99262628),
-    glassBottom: Color(0x8019191A),
+    glassTop: Color(0xB81E1E20),
+    glassBottom: Color(0xB8161617),
     glassBorder: Color(0x1FFFFFFF),
   );
 
@@ -71,8 +71,8 @@ class PaletteData {
     red: Color(0xFFE5484D),
     yellow: Color(0xFFD99A00),
     green: Color(0xFF1FAE73),
-    glassTop: Color(0xB3FFFFFF),
-    glassBottom: Color(0xA6EDEDF1),
+    glassTop: Color(0xC7FFFFFF),
+    glassBottom: Color(0xBFF5F5F7),
     glassBorder: Color(0x14000000),
   );
 }

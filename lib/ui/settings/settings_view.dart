@@ -5,6 +5,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/services/feedback_service.dart';
+import '../../core/services/update_service.dart';
+import 'update_sheet.dart';
 import '../../core/notifications/notifications.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
@@ -18,7 +20,10 @@ import '../../widgets/choice_sheet.dart';
 import '../../widgets/collapsible_header.dart';
 import '../../widgets/settings_tiles.dart';
 import '../../widgets/liva_icons.dart';
+import '../../widgets/password_dialog.dart';
 import 'animations_sheet.dart';
+import 'release_history_view.dart';
+import '../../widgets/glass_panel.dart';
 
 class SettingsView extends StatefulWidget {
   static String routeName = '/settings';
@@ -55,7 +60,10 @@ class _SettingsViewState extends State<SettingsView>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshPermission();
+    if (state == AppLifecycleState.resumed) {
+      _refreshPermission();
+      UpdateService.checkIfDue();
+    }
   }
 
   Future<void> _refreshPermission() async {
@@ -183,12 +191,56 @@ class _SettingsViewState extends State<SettingsView>
 
   // ── Backup ────────────────────────────────────────────────────────────
 
-  Future<void> _export() async {
+  Future<String?> _askPassword({required bool confirm}) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => Directionality(
+        textDirection: _settings.direction,
+        child: PasswordDialog(confirm: confirm),
+      ),
+    );
+  }
+
+  /// Shows a spinner while the key is made and the file is (de)crypted.
+  Future<T> _busy<T>(Future<T> Function() work) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+    navigator.push(route);
     try {
-      final saved = await LivBackup.export();
+      return await work();
+    } finally {
+      navigator.removeRoute(route);
+    }
+  }
+
+  String _backupMessage(BackupError error) => tr(switch (error) {
+    BackupError.wrongExtension => 'backup_bad_extension',
+    BackupError.notLivaFile => 'import_failed',
+    BackupError.oldVersion => 'backup_old',
+    BackupError.wrongPassword => 'backup_bad_password',
+    BackupError.invalidData => 'import_failed',
+    BackupError.tooLarge => 'backup_too_large',
+  });
+
+  Future<void> _export() async {
+    final password = await _askPassword(confirm: true);
+    if (password == null || !mounted) return;
+
+    try {
+      final bytes = await _busy(() => LivBackup.encode(password));
+      final saved = await LivBackup.save(bytes);
       if (saved) _snack(tr('export_done'));
+    } on BackupException catch (e) {
+      _snack(_backupMessage(e.error));
     } catch (_) {
-      _snack(tr('import_failed'));
+      _snack(tr('export_failed'));
     }
   }
 
@@ -197,7 +249,7 @@ class _SettingsViewState extends State<SettingsView>
       context: context,
       builder: (ctx) => Directionality(
         textDirection: _settings.direction,
-        child: AlertDialog(
+        child: GlassDialog(
           title: Text(tr('import_confirm_title')),
           content: Text(tr('import_confirm_body')),
           actions: [
@@ -219,16 +271,31 @@ class _SettingsViewState extends State<SettingsView>
     if (ok != true) return;
 
     try {
-      final restored = await LivBackup.import();
-      if (restored == null) return; // cancelled
+      final bytes = await LivBackup.pick();
+      if (bytes == null || !mounted) return; // cancelled
+
+      // Stay here after a wrong password, so the file is not picked again.
+      while (mounted) {
+        final password = await _askPassword(confirm: false);
+        if (password == null || !mounted) return;
+
+        try {
+          await _busy(() => LivBackup.restore(bytes, password));
+          break;
+        } on BackupException catch (e) {
+          if (e.error != BackupError.wrongPassword) rethrow;
+          _snack(_backupMessage(e.error));
+        }
+      }
+
       await Future.wait([
         DailyStore.instance.load(),
         DeadlineStore.instance.reload(),
         ShoppingStore.instance.load(),
       ]);
       _snack(tr('import_done'));
-    } on FormatException {
-      _snack(tr('import_failed'));
+    } on BackupException catch (e) {
+      _snack(_backupMessage(e.error));
     } catch (_) {
       _snack(tr('import_failed'));
     }
@@ -239,6 +306,35 @@ class _SettingsViewState extends State<SettingsView>
   Future<void> _sendFeedback() async {
     final opened = await FeedbackService.send();
     if (!opened) _snack(tr('no_email_app'));
+  }
+
+  Future<void> _checkForUpdates() => showUpdateSheet(context);
+
+  void _openReleaseHistory() {
+    HapticFeedback.selectionClick();
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 320),
+        reverseTransitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (_, animation, _) => const ReleaseHistoryView(),
+        transitionsBuilder: (_, animation, _, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.035, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────────────────
@@ -330,7 +426,8 @@ class _SettingsViewState extends State<SettingsView>
                                   icon: LivaIcons.bellRing,
                                   title: tr('reminders'),
                                   subtitle:
-                                      _settings.notificationsEnabled && !_osAllowed
+                                      _settings.notificationsEnabled &&
+                                          !_osAllowed
                                       ? tr('notif_blocked')
                                       : tr('reminders_sub'),
                                   trailing: Switch(
@@ -338,10 +435,13 @@ class _SettingsViewState extends State<SettingsView>
                                     onChanged: _toggleReminders,
                                   ),
                                   onTap: () {
-                                    if (_settings.notificationsEnabled && !_osAllowed) {
+                                    if (_settings.notificationsEnabled &&
+                                        !_osAllowed) {
                                       _toggleReminders(true);
                                     } else {
-                                      _toggleReminders(!_settings.notificationsEnabled);
+                                      _toggleReminders(
+                                        !_settings.notificationsEnabled,
+                                      );
                                     }
                                   },
                                 ),
@@ -383,21 +483,46 @@ class _SettingsViewState extends State<SettingsView>
                                   subtitle: tr('feedback_sub'),
                                   onTap: _sendFeedback,
                                 ),
+                                SettingsRow(
+                                  icon: LivaIcons.systemUpdate,
+                                  title: tr('check_update'),
+                                  onTap: _checkForUpdates,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 28),
                             Center(
-                              child: Text(
-                                _buildLine.isEmpty
-                                    ? _versionLine
-                                    : '$_versionLine\n$_buildLine',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: P.textDim,
-                                  fontSize: 12,
-                                  height: 1.5,
-                                  fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: _openReleaseHistory,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      for (final line in [
+                                        _versionLine,
+                                        _buildLine,
+                                      ])
+                                        if (line.isNotEmpty)
+                                          Text(
+                                            line,
+                                            textAlign: TextAlign.center,
+                                            textDirection: TextDirection.ltr,
+                                            style: TextStyle(
+                                              color: P.textDim,
+                                              fontSize: 12,
+                                              height: 1.6,
+                                              fontFamily: 'inter',
+                                              fontFamilyFallback: const [
+                                                'Vazirmatn',
+                                              ],
+                                            ),
+                                          ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

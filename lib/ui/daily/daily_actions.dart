@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/l10n/strings.dart';
@@ -7,6 +8,7 @@ import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
 import '../../data/stores/daily_store.dart';
 import '../../widgets/undo_snackbar.dart';
+import '../../widgets/glass_panel.dart';
 
 enum _DeleteChoice { cancel, single, series }
 
@@ -23,10 +25,8 @@ Future<bool> deleteActivity(
     context: context,
     builder: (ctx) => Directionality(
       textDirection: AppSettings.instance.direction,
-      child: AlertDialog(
-        title: Text(
-          isSeries ? tr('delete_series') : tr('delete_activity'),
-        ),
+      child: GlassDialog(
+        title: Text(isSeries ? tr('delete_series') : tr('delete_activity')),
         content: Text(
           isSeries ? tr('delete_series_body') : tr('delete_activity_body'),
         ),
@@ -88,7 +88,7 @@ Future<bool> deleteCollection(
     context: context,
     builder: (ctx) => Directionality(
       textDirection: AppSettings.instance.direction,
-      child: AlertDialog(
+      child: GlassDialog(
         title: Text(tr('delete_collection')),
         content: Text(tr('delete_collection_body')),
         actions: [

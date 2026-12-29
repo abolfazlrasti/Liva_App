@@ -25,6 +25,8 @@ abstract final class Fx {
   /// Duration of an implicit animation. With rich animations off it is capped
   /// to a short, simple transition (still animated, just quick and light).
   static Duration d(int milliseconds) => Duration(
-    milliseconds: micro ? milliseconds : (milliseconds > 140 ? 140 : milliseconds),
+    milliseconds: micro
+        ? milliseconds
+        : (milliseconds > 140 ? 140 : milliseconds),
   );
 }

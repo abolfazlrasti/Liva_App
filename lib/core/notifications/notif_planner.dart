@@ -37,7 +37,8 @@ abstract final class NotifPlanner {
       if (!at.isAfter(now)) continue;
 
       yield Notif(
-        idKey: 'task|${DailyStore.keyOf(date)}|${task.id}|${task.reminder.name}',
+        idKey:
+            'task|${DailyStore.keyOf(date)}|${task.id}|${task.reminder.name}',
         kind: NotifKind.task,
         title: task.title,
         body: body,

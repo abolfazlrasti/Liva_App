@@ -1,6 +1,8 @@
 import '../../core/settings/fx.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/utils/layout.dart';
@@ -21,16 +23,12 @@ import '../../core/utils/format.dart';
 import 'daily_actions.dart';
 import '../../widgets/liva_icons.dart';
 
-
 Color get _background => P.bg;
 Color get _card => P.surface;
 Color get _primary => P.text;
 Color get _secondary => P.textSec;
 Color get _muted => P.textDim;
 const _red = Color(0xFFFF7777);
-
-
-
 
 class DailyView extends StatefulWidget {
   static const String routeName = '/Daily';
@@ -66,7 +64,6 @@ class _DailyViewState extends State<DailyView> {
   /// Collections whose activities are currently shown (collapsed by default).
   final Set<String> _openCollections = <String>{};
 
-
   String _dateKey(Jalali d) => '${d.year}/${d.month}/${d.day}';
   bool _sameDay(Jalali a, Jalali b) => _dateKey(a) == _dateKey(b);
   bool _isToday(Jalali d) => _sameDay(d, _today);
@@ -93,7 +90,6 @@ class _DailyViewState extends State<DailyView> {
   }
 
   String _timeText(TimeOfDay? t) => t == null ? '' : fmtTime24(t);
-
 
   @override
   void initState() {
@@ -122,7 +118,6 @@ class _DailyViewState extends State<DailyView> {
   void _onStoreChanged() {
     if (mounted) setState(() {});
   }
-
 
   void _onSharedDateChanged() {
     if (!mounted) return;
@@ -158,7 +153,6 @@ class _DailyViewState extends State<DailyView> {
       if (mounted) _scrollToSelectedDate(animate: false);
     });
   }
-
 
   void _scrollToSelectedDate({required bool animate}) {
     if (!_stripController.hasClients) return;
@@ -237,7 +231,6 @@ class _DailyViewState extends State<DailyView> {
     });
   }
 
-
   bool _isOverdue(DailyTask task) {
     if (task.done || task.time == null) return false;
 
@@ -299,159 +292,172 @@ class _DailyViewState extends State<DailyView> {
 
     return Scaffold(
       backgroundColor: _background,
-      body: HeaderCollapse(child: Stack(
-        children: [
-          Positioned.fill(
-            child: all.isEmpty && _store.collectionsOn(_selectedDate).isEmpty
-                ? Padding(
-                    padding: EdgeInsets.only(top: _headerHeight),
-                    child: _EmptyDaily(
-                      onAdd: () => AddPage.open(context, date: _selectedDate),
-                    ),
-                  )
-                : ListView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
-                      hp,
-                      _headerHeight + 14,
-                      hp,
-                      listBottom,
-                    ),
-                    children: _buildListChildren(all),
-                  ),
-          ),
-
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: CollapsibleHeader(child: MeasureSize(
-              onChange: (size) {
-                if (!mounted) return;
-                if ((size.height - _headerHeight).abs() > 0.5) {
-                  setState(() => _headerHeight = size.height);
-                }
-              },
-              child: BlurHeader(
-                child: SafeArea(
-                  bottom: false,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(hp, compact ? 8 : 12, hp, 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    tr('todo_title'),
-                                    style: TextStyle(
-                                      fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.bold,
-                                      color: _primary,
-                                      letterSpacing: -0.8,
-                                    ),
-                                  ),
-                                  if (_store.hasAny) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      fmtJalali(_selectedDate, year: false),
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: _secondary,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            if (showToday)
-                              IconButton(
-                                onPressed: _goToToday,
-                                tooltip: tr('today'),
-                                style: IconButton.styleFrom(
-                                  backgroundColor: _card,
-                                  foregroundColor: _primary,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(13),
-                                  ),
-                                ),
-                                icon: const LivaIconView(
-                                  LivaIcons.refresh,
-                                  size: 22,
-                                ),
-                              ),
-                          ],
-                        ),
+      body: HeaderCollapse(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: all.isEmpty && _store.collectionsOn(_selectedDate).isEmpty
+                  ? Padding(
+                      padding: EdgeInsets.only(top: _headerHeight),
+                      child: _EmptyDaily(
+                        onAdd: () => AddPage.open(context, date: _selectedDate),
                       ),
+                    )
+                  : ListView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        hp,
+                        _headerHeight + 14,
+                        hp,
+                        listBottom,
+                      ),
+                      children: _buildListChildren(all),
+                    ),
+            ),
 
-                      if (_store.hasAny) ...[
-                        SizedBox(height: compact ? 12 : 16),
-                        NotificationListener<ScrollNotification>(
-                          onNotification: _onStripScroll,
-                          child: SizedBox(
-                            height: compact ? 82 : 88,
-                            child: ListView.separated(
-                              controller: _stripController,
-                              padding: EdgeInsets.symmetric(horizontal: hp),
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              itemCount: days.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(width: _tileGap),
-                              itemBuilder: (context, index) {
-                                return _DayTile(
-                                  date: days[index],
-                                  width: _tileWidth,
-                                  compact: compact,
-                                  selected: _sameDay(days[index], _selectedDate),
-                                  today: _isToday(days[index]),
-                                  holiday: _isHoliday(days[index]),
-                                  total: _store.countFor(days[index]),
-                                  pending: _store.pendingCountFor(days[index]),
-                                  onTap: () => _selectDate(days[index]),
-                                );
-                              },
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: CollapsibleHeader(
+                child: MeasureSize(
+                  onChange: (size) {
+                    if (!mounted) return;
+                    if ((size.height - _headerHeight).abs() > 0.5) {
+                      setState(() => _headerHeight = size.height);
+                    }
+                  },
+                  child: BlurHeader(
+                    child: SafeArea(
+                      bottom: false,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              hp,
+                              compact ? 8 : 12,
+                              hp,
+                              0,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tr('todo_title'),
+                                        style: TextStyle(
+                                          fontFamily: 'inter',
+                                          fontFamilyFallback: const [
+                                            'Vazirmatn',
+                                          ],
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.bold,
+                                          color: _primary,
+                                          letterSpacing: -0.8,
+                                        ),
+                                      ),
+                                      if (_store.hasAny) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          fmtJalali(_selectedDate, year: false),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: _secondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                if (showToday)
+                                  IconButton(
+                                    onPressed: _goToToday,
+                                    tooltip: tr('today'),
+                                    icon: const LivaIconView(
+                                      LivaIcons.refresh,
+                                      size: 26,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
 
-                      if (_store.hasAny)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(hp, 12, hp, 0),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              _isToday(_selectedDate)
-                                  ? tr('today_plans')
-                                  : trp('plans_of', {
-                                      'd': fmtJalali(_selectedDate, year: false),
-                                    }),
-                              style: TextStyle(
-                                fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: _primary,
+                          if (_store.hasAny) ...[
+                            SizedBox(height: compact ? 12 : 16),
+                            NotificationListener<ScrollNotification>(
+                              onNotification: _onStripScroll,
+                              child: SizedBox(
+                                height: compact ? 82 : 88,
+                                child: ListView.separated(
+                                  controller: _stripController,
+                                  padding: EdgeInsets.symmetric(horizontal: hp),
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: days.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: _tileGap),
+                                  itemBuilder: (context, index) {
+                                    return _DayTile(
+                                      date: days[index],
+                                      width: _tileWidth,
+                                      compact: compact,
+                                      selected: _sameDay(
+                                        days[index],
+                                        _selectedDate,
+                                      ),
+                                      today: _isToday(days[index]),
+                                      holiday: _isHoliday(days[index]),
+                                      total: _store.countFor(days[index]),
+                                      pending: _store.pendingCountFor(
+                                        days[index],
+                                      ),
+                                      onTap: () => _selectDate(days[index]),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      const SizedBox(height: 12),
-                    ],
+                          ],
+
+                          if (_store.hasAny)
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(hp, 12, hp, 0),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(
+                                  _isToday(_selectedDate)
+                                      ? tr('today_plans')
+                                      : trp('plans_of', {
+                                          'd': fmtJalali(
+                                            _selectedDate,
+                                            year: false,
+                                          ),
+                                        }),
+                                  style: TextStyle(
+                                    fontFamily: 'inter',
+                                    fontFamilyFallback: const ['Vazirmatn'],
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                    color: _primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
-            )),
-          ),
-        ],
-      )),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -586,7 +592,8 @@ fontFamilyFallback: const ['Vazirmatn'],
             onToggle: () => _toggleTask(task),
             onEdit: () => Navigator.of(context).push(
               SlideFadeRoute<void>(
-                builder: (_) => DailyDetailView(taskId: task.id, date: _selectedDate),
+                builder: (_) =>
+                    DailyDetailView(taskId: task.id, date: _selectedDate),
               ),
             ),
             onDelete: () => _deleteTask(task),
@@ -595,7 +602,6 @@ fontFamilyFallback: const ['Vazirmatn'],
     );
   }
 }
-
 
 class _DayTile extends StatelessWidget {
   final Jalali date;
@@ -701,7 +707,11 @@ class _StatusRing extends CustomPainter {
     const stroke = 3.0;
 
     if (total == 0) {
-      canvas.drawCircle(center, radius, Paint()..color = P.ov(today ? 0.10 : 0.06));
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..color = P.ov(today ? 0.10 : 0.06),
+      );
       return;
     }
 
@@ -721,11 +731,21 @@ class _StatusRing extends CustomPainter {
       canvas.drawArc(rect, 0, 6.2831853, false, ring(color));
     } else if (done > 0) {
       // Partly done: yellow arc over a faint yellow track.
-      canvas.drawArc(rect, 0, 6.2831853, false, ring(color.withValues(alpha: 0.2)));
+      canvas.drawArc(
+        rect,
+        0,
+        6.2831853,
+        false,
+        ring(color.withValues(alpha: 0.2)),
+      );
       canvas.drawArc(rect, -1.5707963, 6.2831853 * done, false, ring(color));
     } else {
       // Nothing done yet: soft red disc with a small red dash on its edge.
-      canvas.drawCircle(center, radius, Paint()..color = color.withValues(alpha: 0.16));
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()..color = color.withValues(alpha: 0.16),
+      );
       canvas.drawArc(rect, -1.5707963 - 0.14, 0.28, false, ring(color));
     }
   }
@@ -734,7 +754,6 @@ class _StatusRing extends CustomPainter {
   bool shouldRepaint(_StatusRing old) =>
       old.total != total || old.pending != pending || old.today != today;
 }
-
 
 class _TaskTile extends StatelessWidget {
   final DailyTask task;
@@ -785,7 +804,12 @@ class _TaskTile extends StatelessWidget {
                   onTap: onToggle,
                   behavior: HitTestBehavior.opaque,
                   child: Padding(
-                    padding:  EdgeInsetsDirectional.fromSTEB(16 + indent, 14, 14, 14),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      16 + indent,
+                      14,
+                      14,
+                      14,
+                    ),
                     child: AnimatedContainer(
                       duration: Fx.d(180),
                       width: 24,
@@ -798,7 +822,14 @@ class _TaskTile extends StatelessWidget {
                           width: 2,
                         ),
                       ),
-                      child: popCheck(done, LivaIconView(LivaIcons.check, color: P.onAccent, size: 17)),
+                      child: popCheck(
+                        done,
+                        LivaIconView(
+                          LivaIcons.check,
+                          color: P.onAccent,
+                          size: 17,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -815,9 +846,8 @@ class _TaskTile extends StatelessWidget {
                               child: AnimatedDefaultTextStyle(
                                 duration: Fx.d(180),
                                 style: TextStyle(
-                                  fontFamily:
-                                      'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+                                  fontFamily: 'inter',
+                                  fontFamilyFallback: const ['Vazirmatn'],
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: done ? P.textSec : _primary,
@@ -831,7 +861,11 @@ fontFamilyFallback: const ['Vazirmatn'],
                             ),
                             if (task.repeat != DailyRepeat.none) ...[
                               const SizedBox(width: 8),
-                              LivaIconView(LivaIcons.repeat, size: 17, color: _muted),
+                              LivaIconView(
+                                LivaIcons.repeat,
+                                size: 17,
+                                color: _muted,
+                              ),
                             ],
                           ],
                         ),
@@ -854,7 +888,10 @@ fontFamilyFallback: const ['Vazirmatn'],
                                     note,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12.5, color: _muted),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: _muted,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -1035,7 +1072,11 @@ class _CompletedHeader extends StatelessWidget {
             AnimatedRotation(
               turns: expanded ? 0 : 0.25,
               duration: Fx.d(180),
-              child: LivaIconView(LivaIcons.chevronDown, color: _secondary, size: 24),
+              child: LivaIconView(
+                LivaIcons.chevronDown,
+                color: _secondary,
+                size: 24,
+              ),
             ),
           ],
         ),
@@ -1055,11 +1096,7 @@ class _AllDone extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 26),
       child: Column(
         children: [
-          LivaIconView(
-            LivaIcons.checkCircle,
-            color: P.text,
-            size: 32,
-          ),
+          LivaIconView(LivaIcons.checkCircle, color: P.text, size: 32),
           const SizedBox(height: 10),
           Text(
             text,

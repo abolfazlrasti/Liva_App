@@ -1,4 +1,5 @@
 import '../../core/settings/fx.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/stores/money_store.dart';
@@ -25,7 +26,7 @@ class C {
 TextStyle t(double size, {FontWeight w = FontWeight.w400, Color? color}) =>
     TextStyle(
       fontFamily: 'inter',
-fontFamilyFallback: const ['Vazirmatn'],
+      fontFamilyFallback: const ['Vazirmatn'],
       fontSize: size,
       fontWeight: w,
       color: color ?? C.text,
@@ -167,7 +168,9 @@ class Segmented extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: i == index ? (selected ?? P.text) : (idle ?? C.surface),
+                  color: i == index
+                      ? (selected ?? P.text)
+                      : (idle ?? C.surface),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Center(
@@ -180,11 +183,23 @@ class Segmented extends StatelessWidget {
                           Container(
                             width: 7,
                             height: 7,
-                            decoration: BoxDecoration(color: dots![i], borderRadius: BorderRadius.circular(2)),
+                            decoration: BoxDecoration(
+                              color: dots![i],
+                              borderRadius: BorderRadius.circular(2),
+                            ),
                           ),
                           const SizedBox(width: 6),
                         ],
-                        Text(labels[i], style: t(12.5, w: FontWeight.w600, color: i == index ? (selectedText ?? P.onAccent) : C.text)),
+                        Text(
+                          labels[i],
+                          style: t(
+                            12.5,
+                            w: FontWeight.w600,
+                            color: i == index
+                                ? (selectedText ?? P.onAccent)
+                                : C.text,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -204,13 +219,13 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: C.surface,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: C.border),
-        ),
-        child: child,
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: C.surface,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: C.border),
+    ),
+    child: child,
+  );
 }

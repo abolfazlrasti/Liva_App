@@ -1,4 +1,5 @@
 import '../../core/settings/fx.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -133,8 +134,10 @@ class _ShoppingViewState extends State<ShoppingView> {
                                           HapticFeedback.selectionClick();
                                           _store.toggle(item);
                                         },
-                                        onEdit: () =>
-                                            ShoppingSheet.open(context, item: item),
+                                        onEdit: () => ShoppingSheet.open(
+                                          context,
+                                          item: item,
+                                        ),
                                         onNudge: (d) {
                                           HapticFeedback.selectionClick();
                                           _store.nudge(item, d);
@@ -159,7 +162,9 @@ class _ShoppingViewState extends State<ShoppingView> {
                                   alignment: Alignment.topCenter,
                                   child: _showBought
                                       ? Padding(
-                                          padding: const EdgeInsets.only(top: 6),
+                                          padding: const EdgeInsets.only(
+                                            top: 6,
+                                          ),
                                           child: _Group(
                                             children: [
                                               for (final item in bought)
@@ -171,10 +176,11 @@ class _ShoppingViewState extends State<ShoppingView> {
                                                     HapticFeedback.selectionClick();
                                                     _store.toggle(item);
                                                   },
-                                                  onEdit: () => ShoppingSheet.open(
-                                                    context,
-                                                    item: item,
-                                                  ),
+                                                  onEdit: () =>
+                                                      ShoppingSheet.open(
+                                                        context,
+                                                        item: item,
+                                                      ),
                                                   onNudge: (_) {},
                                                   onDelete: () => _remove(item),
                                                 ),
@@ -227,7 +233,9 @@ class _ShoppingViewState extends State<ShoppingView> {
                                           ? ''
                                           : toBuy.isEmpty
                                           ? tr('all_bought')
-                                          : trp('items_left', {'n': toBuy.length}),
+                                          : trp('items_left', {
+                                              'n': toBuy.length,
+                                            }),
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: P.textSec,
@@ -406,7 +414,14 @@ class _ItemTile extends StatelessWidget {
                           width: 2,
                         ),
                       ),
-                      child: popCheck(bought, LivaIconView(LivaIcons.check, size: 18, color: P.onAccent)),
+                      child: popCheck(
+                        bought,
+                        LivaIconView(
+                          LivaIcons.check,
+                          size: 18,
+                          color: P.onAccent,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -468,7 +483,11 @@ class _QuantityPill extends StatelessWidget {
       child: SizedBox(
         width: compact ? 32 : 36,
         height: 36,
-        child: LivaIconView(icon, size: 19, color: enabled ? P.text : P.textDim),
+        child: LivaIconView(
+          icon,
+          size: 19,
+          color: enabled ? P.text : P.textDim,
+        ),
       ),
     );
   }

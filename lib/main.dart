@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/app.dart';
 import 'core/notifications/notifications.dart';
 import 'core/settings/app_settings.dart';
+import 'core/services/update_service.dart';
 import 'data/storage/app_storage.dart';
 import 'data/stores/daily_store.dart';
 import 'data/stores/deadline_store.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   // deadlines only appeared after visiting the Deadline page).
   await AppStorage.init();
   await AppSettings.instance.load();
+  await UpdateService.loadSettings();
   await Future.wait([
     DailyStore.instance.load(),
     DeadlineStore.instance.load(),
@@ -27,6 +29,13 @@ Future<void> main() async {
   ]);
 
   runApp(const LivaApp());
+  unawaited(
+    Future<void>.delayed(const Duration(seconds: 2), UpdateService.checkIfDue),
+  );
+  Timer.periodic(
+    const Duration(minutes: 10),
+    (_) => UpdateService.checkIfDue(),
+  );
 
   // Notifications are not needed for the first frame, so they start after it
   // (faster cold start). The scheduler waits until they are ready.

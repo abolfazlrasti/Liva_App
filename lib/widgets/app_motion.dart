@@ -1,3 +1,4 @@
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,8 +14,9 @@ class SlideFadeRoute<T> extends PageRouteBuilder<T> {
   SlideFadeRoute({required WidgetBuilder builder})
     : super(
         transitionDuration: Duration(milliseconds: Fx.transitions ? 320 : 200),
-        reverseTransitionDuration:
-            Duration(milliseconds: Fx.transitions ? 260 : 170),
+        reverseTransitionDuration: Duration(
+          milliseconds: Fx.transitions ? 260 : 170,
+        ),
         pageBuilder: (context, _, _) => builder(context),
         transitionsBuilder: (context, animation, secondary, child) {
           final dx = AppSettings.instance.isFa ? -1.0 : 1.0;
@@ -48,25 +50,49 @@ class PressScale extends StatefulWidget {
   State<PressScale> createState() => _PressScaleState();
 }
 
-class _PressScaleState extends State<PressScale> {
-  bool _down = false;
+class _PressScaleState extends State<PressScale>
+    with SingleTickerProviderStateMixin {
+  // 0 = resting, 1 = fully pressed; unbounded so the release can overshoot.
+  late final AnimationController _c = AnimationController.unbounded(
+    vsync: this,
+  );
 
-  void _set(bool v) {
-    if (_down != v && mounted) setState(() => _down = v);
+  void _press() {
+    if (Fx.micro) _c.animateTo(1, duration: Fx.d(70), curve: Curves.easeOut);
+  }
+
+  void _release() {
+    if (!Fx.micro) return;
+    _c.animateWith(
+      SpringSimulation(
+        const SpringDescription(mass: 1, stiffness: 420, damping: 20),
+        1,
+        0,
+        0,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _set(true),
-      onPointerUp: (_) => _set(false),
-      onPointerCancel: (_) => _set(false),
-      child: AnimatedScale(
-        scale: _down && Fx.micro ? widget.scale : 1,
-        duration: Fx.d(_down ? 90 : 220),
-        curve: Curves.easeOutCubic,
+      onPointerDown: (_) => _press(),
+      onPointerUp: (_) => _release(),
+      onPointerCancel: (_) => _release(),
+      child: AnimatedBuilder(
+        animation: _c,
         child: widget.child,
+        builder: (_, child) => Transform.scale(
+          scale: 1 - (1 - widget.scale) * 1.6 * _c.value,
+          child: child,
+        ),
       ),
     );
   }

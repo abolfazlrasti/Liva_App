@@ -13,7 +13,8 @@ const Map<String, String> _occEn = {
   'تاسوعای حسینی': 'Tasua',
   'عاشورای حسینی': 'Ashura',
   'اربعین حسینی': 'Arbaeen',
-  'رحلت پیامبر (ص) و شهادت امام حسن (ع)': 'Demise of the Prophet & Martyrdom of Imam Hassan',
+  'رحلت پیامبر (ص) و شهادت امام حسن (ع)':
+      'Demise of the Prophet & Martyrdom of Imam Hassan',
   'میلاد پیامبر (ص) و امام صادق (ع)': 'Birthday of the Prophet & Imam Sadegh',
   'شهادت حضرت فاطمه (س)': 'Martyrdom of Fatima',
   'ولادت امام علی (ع) و روز پدر': 'Birthday of Imam Ali & Father\'s Day',
@@ -54,15 +55,18 @@ const Map<String, String> _occEn = {
   'روز جهانی رادیو': 'World Radio Day',
   'روز جهانی عدالت اجتماعی': 'World Day of Social Justice',
   'روز جهانی حیات وحش': 'World Wildlife Day',
-  'روز جهانی ارتباطات و جامعه اطلاعاتی': 'World Telecommunication and Information Society Day',
+  'روز جهانی ارتباطات و جامعه اطلاعاتی':
+      'World Telecommunication and Information Society Day',
   'روز جهانی زنبور عسل': 'World Bee Day',
   'روز جهانی تنوع فرهنگی': 'World Day for Cultural Diversity',
   'روز جهانی تنوع زیستی': 'International Day for Biological Diversity',
   'روز جهانی مبارزه با کار کودکان': 'World Day Against Child Labour',
   'روز جهانی یوگا': 'International Day of Yoga',
-  'روز جهانی مبارزه با سوءمصرف مواد مخدر': 'International Day Against Drug Abuse',
+  'روز جهانی مبارزه با سوءمصرف مواد مخدر':
+      'International Day Against Drug Abuse',
   'روز جهانی نلسون ماندلا': 'Nelson Mandela International Day',
-  'روز جهانی مردمان بومی': 'International Day of the World\'s Indigenous Peoples',
+  'روز جهانی مردمان بومی':
+      'International Day of the World\'s Indigenous Peoples',
   'روز جهانی دموکراسی': 'International Day of Democracy',
   'روز جهانی آموزش': 'International Day of Education',
   'روز جهانی یادبود قربانیان هولوکاست': 'Holocaust Remembrance Day',

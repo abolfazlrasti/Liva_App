@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 import '../../core/l10n/strings.dart';
 import '../storage/app_storage.dart';
@@ -146,11 +147,7 @@ class DailyTask {
         json['reminder'],
         DailyReminder.none,
       ),
-      repeat: _enumAt(
-        DailyRepeat.values,
-        json['repeat'],
-        DailyRepeat.none,
-      ),
+      repeat: _enumAt(DailyRepeat.values, json['repeat'], DailyRepeat.none),
       note: rawNote is String ? rawNote : '',
       collectionId: rawCollection is String ? rawCollection : null,
     );
@@ -271,9 +268,7 @@ class DailyStore extends ChangeNotifier {
           if (item is! Map) continue;
 
           try {
-            final task = DailyTask.fromJson(
-              Map<String, dynamic>.from(item),
-            );
+            final task = DailyTask.fromJson(Map<String, dynamic>.from(item));
 
             if (task.title.trim().isNotEmpty) {
               tasks.add(task);
@@ -385,8 +380,9 @@ class DailyStore extends ChangeNotifier {
   }
 
   bool hasPending(Jalali date) {
-    return (_byDate[keyOf(date)] ?? const <DailyTask>[])
-        .any((task) => !task.done);
+    return (_byDate[keyOf(date)] ?? const <DailyTask>[]).any(
+      (task) => !task.done,
+    );
   }
 
   int countFor(Jalali date) {
@@ -488,9 +484,7 @@ class DailyStore extends ChangeNotifier {
       ..note = note.trim();
 
     if (keyOf(oldDate) != keyOf(newDate)) {
-      _byDate[keyOf(oldDate)]?.removeWhere(
-        (item) => item.id == task.id,
-      );
+      _byDate[keyOf(oldDate)]?.removeWhere((item) => item.id == task.id);
 
       tasksFor(newDate).add(task);
     }
@@ -539,9 +533,7 @@ class DailyStore extends ChangeNotifier {
   }
 
   void removeFromDate(Jalali date, DailyTask task) {
-    _byDate[keyOf(date)]?.removeWhere(
-      (item) => item.id == task.id,
-    );
+    _byDate[keyOf(date)]?.removeWhere((item) => item.id == task.id);
 
     _removeEmptyDates();
     _changed();

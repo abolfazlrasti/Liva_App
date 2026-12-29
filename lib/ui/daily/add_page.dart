@@ -1,6 +1,9 @@
+import '../../core/voice/voice_controller.dart';
 import '../../core/settings/fx.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../data/stores/daily_store.dart';
@@ -81,7 +84,9 @@ class _OptionTile<T> extends StatelessWidget {
                       style: TextStyle(
                         color: selected ? P.text : _text,
                         fontSize: 15,
-                        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                       ),
                     ),
                   ),
@@ -136,7 +141,18 @@ class AddPage extends StatefulWidget {
   /// has no Plan / Collection switch).
   final String? collectionId;
 
-  const AddPage({super.key, this.task, this.date, this.collectionId});
+  /// Filled from a voice card; [onSaved] removes that card.
+  final VoiceDraft? voice;
+  final VoidCallback? onSaved;
+
+  const AddPage({
+    super.key,
+    this.task,
+    this.date,
+    this.collectionId,
+    this.voice,
+    this.onSaved,
+  });
 
   /// Simple bottom-sheet style route (used for editing and for the empty
   /// state button). The nav bar keeps using its own iOS-style transition.
@@ -208,6 +224,16 @@ class _AddPageState extends State<AddPage> {
       _repeat = task.repeat;
       _collectionId = task.collectionId;
     }
+
+    final v = widget.voice;
+    if (v != null) {
+      final m = v.item.minutes;
+      _nameCtrl.text = v.item.title;
+      _date = v.date;
+      if (m != null) _time = TimeOfDay(hour: m ~/ 60, minute: m % 60);
+      _reminder = DailyReminder.values[v.item.remind];
+      _repeat = DailyRepeat.values[v.item.repeat];
+    }
   }
 
   @override
@@ -270,65 +296,65 @@ class _AddPageState extends State<AddPage> {
       builder: (ctx) => Directionality(
         textDirection: AppSettings.instance.direction,
         child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: SurfacePanel(
-            radius: BorderRadius.circular(28),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 34,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: P.ov(0.24),
-                        borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: SurfacePanel(
+              radius: BorderRadius.circular(28),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 34,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: P.ov(0.24),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 22),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: _text,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
+                    const SizedBox(height: 22),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: _text,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: _textSec,
-                      fontSize: 13,
-                      height: 1.45,
+                    const SizedBox(height: 5),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: _textSec,
+                        fontSize: 13,
+                        height: 1.45,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  for (var i = 0; i < values.length; i++)
-                    _OptionTile<T>(
-                      value: values[i],
-                      title: label(values[i]),
-                      selected: values[i] == selected,
-                      dotColor: dot?.call(values[i]),
-                      icon: leadingIcon?.call(values[i]),
-                      showDivider: i != values.length - 1,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.pop(ctx, values[i]);
-                      },
-                    ),
-                ],
+                    const SizedBox(height: 18),
+                    for (var i = 0; i < values.length; i++)
+                      _OptionTile<T>(
+                        value: values[i],
+                        title: label(values[i]),
+                        selected: values[i] == selected,
+                        dotColor: dot?.call(values[i]),
+                        icon: leadingIcon?.call(values[i]),
+                        showDivider: i != values.length - 1,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.pop(ctx, values[i]);
+                        },
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -708,6 +734,7 @@ class _AddPageState extends State<AddPage> {
         note: _collNoteCtrl.text,
         tasks: _drafts,
       );
+      widget.onSaved?.call();
       if (!sameJalali(CalendarView.sharedSelectedDate.value, _date)) {
         CalendarView.sharedSelectedDate.value = _date;
       }
@@ -746,6 +773,7 @@ class _AddPageState extends State<AddPage> {
       CalendarView.sharedSelectedDate.value = _date;
     }
 
+    widget.onSaved?.call();
     HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
   }
@@ -761,7 +789,8 @@ class _AddPageState extends State<AddPage> {
 
     final collectionMode = _isCollection && _showKindSwitch;
     final inCollection = DailyStore.instance.collectionById(_collectionId);
-    final showCollectionRow = !collectionMode &&
+    final showCollectionRow =
+        !collectionMode &&
         widget.collectionId == null &&
         _editingDraft == null &&
         (inCollection != null || DailyStore.instance.collections.isNotEmpty);
@@ -797,131 +826,145 @@ class _AddPageState extends State<AddPage> {
             ),
           ),
           child: Column(
-          key: ValueKey(_editingDraft != null),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_showKindSwitch) ...[
-              Segmented(
-                labels: [tr('kind_plan'), tr('kind_collection')],
-                index: _isCollection ? 1 : 0,
-                idle: P.field,
-                selected: P.fieldSel,
-                selectedText: P.text,
-                onChanged: (i) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _isCollection = i == 1);
-                },
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (widget.collectionId != null && inCollection != null) ...[
-              _CollectionChip(title: inCollection.title),
-              const SizedBox(height: 14),
-            ],
-            if (collectionMode)
-              ..._collectionForm(dateValue)
-            else ...[
-            TextFormField(
-              controller: _nameCtrl,
-              cursorColor: P.text,
-              cursorErrorColor: kFormError,
-              style: TextStyle(color: _text, fontSize: 17),
-              textInputAction: TextInputAction.done,
-              maxLength: 80,
-              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-              onFieldSubmitted: (_) => _save(),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? tr('enter_name') : null,
-              decoration: formInput(tr('activity_name')),
-            ),
-            const SizedBox(height: 14),
+            key: ValueKey(_editingDraft != null),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_showKindSwitch) ...[
+                Segmented(
+                  labels: [tr('kind_plan'), tr('kind_collection')],
+                  index: _isCollection ? 1 : 0,
+                  idle: P.field,
+                  selected: P.fieldSel,
+                  selectedText: P.text,
+                  onChanged: (i) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _isCollection = i == 1);
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (widget.collectionId != null && inCollection != null) ...[
+                _CollectionChip(title: inCollection.title),
+                const SizedBox(height: 14),
+              ],
+              if (collectionMode)
+                ..._collectionForm(dateValue)
+              else ...[
+                TextFormField(
+                  controller: _nameCtrl,
+                  cursorColor: P.text,
+                  cursorErrorColor: kFormError,
+                  style: TextStyle(color: _text, fontSize: 17),
+                  textInputAction: TextInputAction.done,
+                  maxLength: 80,
+                  buildCounter: (
+                    _, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) => null,
+                  onFieldSubmitted: (_) => _save(),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? tr('enter_name') : null,
+                  decoration: formInput(tr('activity_name')),
+                ),
+                const SizedBox(height: 14),
 
-            FormRow(
-              label: tr('date'),
-              value: dateValue,
-              last: false,
-              onTap: () => _openPicker(startAtTime: false),
-            ),
-            FormRow(
-              label: tr('time'),
-              value: timeSet ? fmtTime24(_time!) : tr('not_set'),
-              dim: !timeSet,
-              first: false,
-              onTap: () => _openPicker(startAtTime: true),
-              trailing: timeSet
-                  ? GestureDetector(
-                      onTap: _clearTime,
-                      behavior: HitTestBehavior.opaque,
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: LivaIconView(LivaIcons.close, size: 20, color: _textSec),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(height: 14),
-            FormRow(
-              label: tr('category'),
-              value: _priority.label,
-              dot: _priority.dotColor,
-              last: _editing,
-              onTap: _chooseCategory,
-            ),
-            if (!_editing)
-              FormRow(
-                label: tr('repeat'),
-                value: _repeat.label,
-                dim: _repeat == DailyRepeat.none,
-                first: false,
-                onTap: _chooseRepeat,
-              ),
-            const SizedBox(height: 14),
-            AnimatedOpacity(
-              duration: Fx.d(200),
-              opacity: timeSet ? 1 : 0.4,
-              child: IgnorePointer(
-                ignoring: !timeSet,
-                child: FormRow(
-                  label: tr('reminder'),
-                  value: _reminder.label,
-                  dim: _reminder == DailyReminder.none,
-                  onTap: _chooseReminder,
+                FormRow(
+                  label: tr('date'),
+                  value: dateValue,
+                  last: false,
+                  onTap: () => _openPicker(startAtTime: false),
                 ),
-              ),
-            ),
-            if (!timeSet)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-                child: Text(
-                  tr('set_time_first'),
-                  style: TextStyle(color: _textDim, fontSize: 12),
+                FormRow(
+                  label: tr('time'),
+                  value: timeSet ? fmtTime24(_time!) : tr('not_set'),
+                  dim: !timeSet,
+                  first: false,
+                  onTap: () => _openPicker(startAtTime: true),
+                  trailing: timeSet
+                      ? GestureDetector(
+                          onTap: _clearTime,
+                          behavior: HitTestBehavior.opaque,
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: LivaIconView(
+                              LivaIcons.close,
+                              size: 20,
+                              color: _textSec,
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
-              ),
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _descCtrl,
-              minLines: 4,
-              maxLines: 6,
-              maxLength: 500,
-              buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-              cursorColor: P.text,
-              style: TextStyle(color: _text, fontSize: 16),
-              decoration: formInput(tr('description')),
-            ),
-            if (showCollectionRow) ...[
-              const SizedBox(height: 14),
-              FormRow(
-                label: tr('collection'),
-                value: inCollection?.title ?? tr('collection_none'),
-                dim: inCollection == null,
-                onTap: _chooseCollection,
-              ),
+                const SizedBox(height: 14),
+                FormRow(
+                  label: tr('category'),
+                  value: _priority.label,
+                  dot: _priority.dotColor,
+                  last: _editing,
+                  onTap: _chooseCategory,
+                ),
+                if (!_editing)
+                  FormRow(
+                    label: tr('repeat'),
+                    value: _repeat.label,
+                    dim: _repeat == DailyRepeat.none,
+                    first: false,
+                    onTap: _chooseRepeat,
+                  ),
+                const SizedBox(height: 14),
+                AnimatedOpacity(
+                  duration: Fx.d(200),
+                  opacity: timeSet ? 1 : 0.4,
+                  child: IgnorePointer(
+                    ignoring: !timeSet,
+                    child: FormRow(
+                      label: tr('reminder'),
+                      value: _reminder.label,
+                      dim: _reminder == DailyReminder.none,
+                      onTap: _chooseReminder,
+                    ),
+                  ),
+                ),
+                if (!timeSet)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+                    child: Text(
+                      tr('set_time_first'),
+                      style: TextStyle(color: _textDim, fontSize: 12),
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _descCtrl,
+                  minLines: 4,
+                  maxLines: 6,
+                  maxLength: 500,
+                  buildCounter: (
+                    _, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) => null,
+                  keyboardType: TextInputType.multiline,
+                  textCapitalization: TextCapitalization.sentences,
+                  cursorColor: P.text,
+                  style: TextStyle(color: _text, fontSize: 16),
+                  decoration: formInput(tr('description')),
+                ),
+                if (showCollectionRow) ...[
+                  const SizedBox(height: 14),
+                  FormRow(
+                    label: tr('collection'),
+                    value: inCollection?.title ?? tr('collection_none'),
+                    dim: inCollection == null,
+                    onTap: _chooseCollection,
+                  ),
+                ],
+              ],
             ],
-            ],
-          ],
-        ),
+          ),
         ),
       ),
     );

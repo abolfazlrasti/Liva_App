@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/l10n/strings.dart';
 import '../core/settings/app_settings.dart';
 import '../core/theme/palette.dart';
+import 'glass_panel.dart';
 
 /// Delete confirmation used by every page. Texts follow the app language.
 Future<bool> confirmDelete(
@@ -14,16 +15,13 @@ Future<bool> confirmDelete(
     context: context,
     builder: (ctx) => Directionality(
       textDirection: AppSettings.instance.direction,
-      child: AlertDialog(
+      child: GlassDialog(
         title: Text(title),
         content: Text(body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(
-              tr('cancel'),
-              style: TextStyle(color: P.textSec),
-            ),
+            child: Text(tr('cancel'), style: TextStyle(color: P.textSec)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),

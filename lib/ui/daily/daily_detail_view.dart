@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 
 import '../../core/l10n/strings.dart';
@@ -50,11 +51,7 @@ class DailyDetailView extends StatelessWidget {
             onEdit: () => AddPage.open(context, task: task, date: date),
             deleteLabel: tr('delete'),
             onDelete: () async {
-              final ok = await deleteActivity(
-                context,
-                date: date,
-                task: task,
-              );
+              final ok = await deleteActivity(context, date: date, task: task);
               if (ok && context.mounted) Navigator.pop(context);
             },
           ),
@@ -94,9 +91,7 @@ class DailyDetailView extends StatelessWidget {
             const SizedBox(height: 22),
             DetailSectionLabel(tr('description')),
             DetailNote(
-              text: task.note.trim().isEmpty
-                  ? tr('no_description')
-                  : task.note,
+              text: task.note.trim().isEmpty ? tr('no_description') : task.note,
               empty: task.note.trim().isEmpty,
             ),
           ],

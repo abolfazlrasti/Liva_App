@@ -42,7 +42,7 @@ class _HeaderCollapseState extends State<HeaderCollapse>
       final m = n.metrics;
       if (m.pixels <= 8) {
         if (_hide.value != 0) _hide.value = 0;
-      } else if (m.pixels <= m.maxScrollExtent) {
+      } else if (m.pixels <= m.maxScrollExtent && m.maxScrollExtent >= _range) {
         // Ignore the bounce past the end of the list.
         final delta = n.scrollDelta ?? 0;
         _hide.value = (_hide.value + delta / _range).clamp(0.0, 1.0);
@@ -61,9 +61,24 @@ class _HeaderCollapseState extends State<HeaderCollapse>
     return _HeaderScope(
       hide: _hide,
       scrollY: _scrollY,
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: widget.child,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (n) {
+          final m = n.metrics;
+          if (n.depth == 0 &&
+              m.axis == Axis.vertical &&
+              (m.pixels <= 8 || m.maxScrollExtent < _range)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _hide.value = 0;
+              _scrollY.value = m.pixels < 0 ? 0 : m.pixels;
+            });
+          }
+          return false;
+        },
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScroll,
+          child: widget.child,
+        ),
       ),
     );
   }
@@ -90,7 +105,8 @@ class _HeaderScope extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<_HeaderScope>()?.hide;
 
   @override
-  bool updateShouldNotify(_HeaderScope old) => hide != old.hide || scrollY != old.scrollY;
+  bool updateShouldNotify(_HeaderScope old) =>
+      hide != old.hide || scrollY != old.scrollY;
 }
 
 class CollapsibleHeader extends StatelessWidget {

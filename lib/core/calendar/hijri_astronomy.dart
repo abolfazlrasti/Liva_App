@@ -88,7 +88,8 @@ class HijriAstronomy {
     final t = (jdTt - 2451545.0) / 36525.0;
     final l0 = _norm(280.46646 + 36000.76983 * t);
     final m = _norm(357.52911 + 35999.05029 * t);
-    final c = (1.914602 - 0.004817 * t) * math.sin(_rad(m)) +
+    final c =
+        (1.914602 - 0.004817 * t) * math.sin(_rad(m)) +
         0.019993 * math.sin(_rad(2 * m)) +
         0.000289 * math.sin(_rad(3 * m));
     final om = 125.04 - 1934.136 * t;
@@ -163,7 +164,7 @@ class HijriAstronomy {
     [2, -1, 2, 0, 327],
     [0, 2, 1, 0, -323],
     [1, 1, -1, 0, 299],
-    [2, 0, 3, 0, 294]
+    [2, 0, 3, 0, 294],
   ];
 
   static const List<List<int>> _latTerms = [
@@ -196,7 +197,7 @@ class HijriAstronomy {
     [1, 0, 0, -1, -1335],
     [0, 0, 3, 1, 1107],
     [4, 0, 0, -1, 1021],
-    [4, 0, -1, 1, 833]
+    [4, 0, -1, 1, 833],
   ];
 
   /// Returns [apparent ecliptic longitude, ecliptic latitude] in degrees.
@@ -224,10 +225,12 @@ class HijriAstronomy {
       final ef = r[1] == 0 ? 1.0 : (r[1].abs() == 1 ? e : e * e);
       sb += r[4] * ef * math.sin(a);
     }
-    sl += 3958 * math.sin(_rad(a1)) +
+    sl +=
+        3958 * math.sin(_rad(a1)) +
         1962 * math.sin(_rad(lp - f)) +
         318 * math.sin(_rad(a2));
-    sb += -2235 * math.sin(_rad(lp)) +
+    sb +=
+        -2235 * math.sin(_rad(lp)) +
         382 * math.sin(_rad(a3)) +
         175 * math.sin(_rad(a1 - f)) +
         175 * math.sin(_rad(a1 + f)) +
@@ -254,9 +257,9 @@ class HijriAstronomy {
 
   static double _gmst(double jdUt) {
     final t = (jdUt - 2451545.0) / 36525.0;
-    return _norm(280.46061837 +
-        360.98564736629 * (jdUt - 2451545.0) +
-        0.000387933 * t * t);
+    return _norm(
+      280.46061837 + 360.98564736629 * (jdUt - 2451545.0) + 0.000387933 * t * t,
+    );
   }
 
   /// Right ascension and declination (radians) from ecliptic coordinates.
@@ -278,7 +281,8 @@ class HijriAstronomy {
   static double _altitude(double ra, double dec, double jdUt) {
     final h = _rad(_gmst(jdUt) + refLongitude) - ra;
     final lat = _rad(refLatitude);
-    final s = math.sin(lat) * math.sin(dec) +
+    final s =
+        math.sin(lat) * math.sin(dec) +
         math.cos(lat) * math.cos(dec) * math.cos(h);
     return math.asin(s.clamp(-1.0, 1.0)) * 180.0 / math.pi;
   }

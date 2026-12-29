@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+
 import '../../core/calendar/liva_calendar.dart';
 import '../../core/l10n/strings.dart';
 import '../storage/app_storage.dart';
+import 'debt_store.dart';
 
 // ---------------------------------------------------------------------------
 // Enums
@@ -50,6 +52,7 @@ T _enumAt<T>(List<T> values, Object? index, T fallback) {
 class Deadline {
   final String id;
   String title;
+
   /// Free text the user made up (empty = no category).
   String category;
   Jalali date;
@@ -199,9 +202,7 @@ class DeadlineStore extends ChangeNotifier {
             if (value is! Map) continue;
 
             try {
-              restored.add(
-                Deadline.fromJson(Map<String, dynamic>.from(value)),
-              );
+              restored.add(Deadline.fromJson(Map<String, dynamic>.from(value)));
             } catch (error) {
               debugPrint('DeadlineStore: skipped invalid item: $error');
             }
@@ -321,7 +322,20 @@ class DeadlineStore extends ChangeNotifier {
     _changed();
   }
 
+  /// Replaces the deadlines generated from loans and debts.
+  void syncDebts(List<Deadline> debts) {
+    _items
+      ..removeWhere((d) => d.id.startsWith('debt_'))
+      ..addAll(debts);
+    _changed();
+  }
+
   void toggleDone(Deadline deadline) {
+    // Ticking an installment records the payment; the store then moves it on.
+    if (deadline.id.startsWith('debt_')) {
+      DebtStore.pay(deadline.id.substring(5));
+      return;
+    }
     deadline.done = !deadline.done;
 
     if (deadline.done &&

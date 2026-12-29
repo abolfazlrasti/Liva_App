@@ -1,4 +1,5 @@
 import '../core/settings/fx.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -60,7 +61,11 @@ Future<T?> showChoiceSheet<T>({
                       ),
                       IconButton(
                         onPressed: () => Navigator.pop(ctx),
-                        icon: LivaIconView(LivaIcons.close, color: P.text, size: 26),
+                        icon: LivaIconView(
+                          LivaIcons.close,
+                          color: P.text,
+                          size: 26,
+                        ),
                       ),
                     ],
                   ),
